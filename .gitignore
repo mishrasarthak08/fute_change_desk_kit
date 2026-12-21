@@ -1,0 +1,31 @@
+# dependencies
+/node_modules
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+
+# Prisma client is generated from prisma/schema.prisma (npm install runs prisma generate)
+/lib/generated/
+
+# Secrets: every .env file is ignored except the template with dummy values
+.env*
+!.env.example
+
+# misc
+.DS_Store
+*.pem
+*.zip
+npm-debug.log*
+
+# Local AI/design tooling (not part of the app)
+/.claude/
+/.gemini/
+/.impeccable/
+/.agents/

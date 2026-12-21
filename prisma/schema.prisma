@@ -1,0 +1,10 @@
+// Database schema. Models are added in Phase 1 (see docs/SPEC.md section 2).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

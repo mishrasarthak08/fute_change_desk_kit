@@ -1,0 +1,24 @@
+HOW TO START (paste the text between the lines into Claude Code)
+
+Before you paste:
+1. Unzip this kit into an empty folder, open a terminal there, run: git init
+2. Have Docker Desktop and Node.js 20+ installed.
+3. Have the restricted OpenAI test key from HR ready. Put it ONLY in a local .env file
+   that Claude Code will create from .env.example. Never paste the key into the chat.
+
+------------------------------------------------------------------
+Read CLAUDE.md, docs/SPEC.md and docs/BUILD_PLAN.md fully before doing anything.
+Then start Phase 0 of docs/BUILD_PLAN.md.
+
+Follow the working rules in CLAUDE.md exactly: one phase at a time, run lint, typecheck
+and tests, update docs/HOW_IT_WORKS.md and docs/AI_USAGE.md, commit with the message from
+the plan, then stop and give me a summary of what you built and how I can verify it.
+
+I have to explain and modify this code live in an interview, so keep the code simple and
+explain any non-obvious decision in HOW_IT_WORKS.md. If something in the spec is unclear
+or a library behaves differently than the spec assumes, tell me and propose a fix instead
+of guessing.
+------------------------------------------------------------------
+
+After each phase: open the app, verify what the summary says, read HOW_IT_WORKS.md for
+that phase, then type "continue".
