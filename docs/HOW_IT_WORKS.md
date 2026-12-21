@@ -203,3 +203,40 @@ only logged on the server.
 | Session length | `SESSION_MAX_AGE_SECONDS` in `lib/session.ts` |
 | Header content | `app/(app)/layout.tsx` |
 | Error message format | `errorResponse` in `lib/http.ts` |
+
+## Phase 3: projects and versioned uploads
+
+### Upload flow
+
+1. The designer picks a `.txt` file on the project page (`app/(app)/projects/[id]/upload-form.tsx`),
+   which posts it as multipart form data to `POST /api/projects/:id/versions`.
+2. The route reads the `file` field and calls `createVersion` in `lib/documents.ts`.
+3. `createVersion` checks the role (`uploadVersion`, designers only, else 403), finds the project
+   inside the user's org (else 404), then runs `validateUpload`.
+4. `validateUpload` rejects with a friendly 400: not `.txt`, a non-text content type, empty file,
+   over the org's `limits.maxUploadKb`, invalid UTF-8 (decoded with `fatal: true` so bad bytes
+   throw instead of being silently replaced), binary content, or only whitespace.
+5. Inside a transaction it reads the highest version number and inserts `max + 1`. If two uploads
+   race, the `@@unique([projectId, versionNumber])` index rejects one, and we return 409.
+6. The raw bytes, extracted text and a sha256 hash are stored. Nothing is ever overwritten.
+
+Lists use `versionSummarySelect`, which leaves out the raw bytes and full text; only the single
+version view (`getVersion`) returns the text.
+
+### Pages
+
+- `/projects/[id]`: current approved facts, version list (number, file, uploader, time, link to
+  the text), and the upload form, shown only when `can(user, "uploadVersion")`. Hiding the form
+  is cosmetic; the API checks the role again.
+- `/projects/[id]/versions/[vid]`: the version's text.
+- `lib/page-helpers.ts` `orNotFound(...)`: a 404 from a service shows `app/not-found.tsx`.
+- `app/error.tsx`: friendly message with "Try again" instead of a blank screen.
+
+### Where to change things (Phase 3)
+
+| To change... | Edit |
+|---|---|
+| Add an upload validation rule (e.g. require a `Project:` line) | `validateUpload` in `lib/documents.ts` |
+| Upload size limit | `limits.maxUploadKb` in `config/organizations.json`, then `npm run org:sync` |
+| Who may upload | `uploadVersion` in `lib/permissions.ts` |
+| Columns of the version list | `versionSummarySelect` in `lib/documents.ts` and the table in `app/(app)/projects/[id]/page.tsx` |
