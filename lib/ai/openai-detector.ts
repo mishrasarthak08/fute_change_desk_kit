@@ -19,12 +19,15 @@ export function createOpenAiDetector(): ChangeDetector {
   const apiKey = process.env.OPENAI_API_KEY;
   const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
   const timeoutMs = Number(process.env.AI_TIMEOUT_MS) || 20000;
+  // Optional: any OpenAI-compatible API (e.g. Groq: https://api.groq.com/openai/v1).
+  // Unset = OpenAI itself. Same SDK and code either way.
+  const baseURL = process.env.OPENAI_BASE_URL || undefined;
 
   return {
     async detect(oldText: string, newText: string): Promise<DetectResult> {
       // Never silently fall back to the mock: a missing key is a clear failure.
       if (!apiKey) throw new AiError("AI is not configured: OPENAI_API_KEY is not set.");
-      const client = new OpenAI({ apiKey, timeout: timeoutMs, maxRetries: 1 });
+      const client = new OpenAI({ apiKey, baseURL, timeout: timeoutMs, maxRetries: 1 });
 
       try {
         const completion = await client.chat.completions.parse({

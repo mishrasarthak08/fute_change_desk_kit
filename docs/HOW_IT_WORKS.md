@@ -17,7 +17,7 @@ Plain-language notes for explaining and changing this code live. Updated after e
 | Approval settings per org | `approval` in `config/organizations.json`, then `npm run org:sync` |
 | Add an organisation | `config/organizations.json` + `npm run org:sync` + `npm run org:add-user` |
 | AI prompt | `SYSTEM_PROMPT` in `lib/ai/openai-detector.ts` |
-| AI timeout, model, max characters | `AI_TIMEOUT_MS`, `OPENAI_MODEL`, `AI_MAX_CHARS` env vars |
+| AI provider, model, timeout, max characters | `OPENAI_BASE_URL`, `OPENAI_MODEL`, `AI_TIMEOUT_MS`, `AI_MAX_CHARS` env vars |
 | Evidence-check rules | `verifyChanges` in `lib/ai/verify.ts` |
 | Session length | `SESSION_MAX_AGE_SECONDS` in `lib/session.ts` |
 | A table or column | `prisma/schema.prisma`, then `npx prisma migrate dev --name <what>` |
@@ -271,7 +271,7 @@ version view (`getVersion`) returns the text.
 | File | What it does |
 |---|---|
 | `schema.ts` | The zod shape of a change (field, old/new value, two evidence quotes, departments, impact basis, action, rationale), the `ChangeDetector` interface, and `AiError` (an error whose message is safe to show users) |
-| `openai-detector.ts` | Calls OpenAI with `temperature: 0` and Structured Outputs built from the zod schema. Has `import "server-only"`, so the key can never reach the browser. Timeout `AI_TIMEOUT_MS` (default 20s), `maxRetries: 1`. Turns every failure into a safe `AiError` message |
+| `openai-detector.ts` | Calls OpenAI, or any OpenAI-compatible API such as Groq when `OPENAI_BASE_URL` is set, with `temperature: 0` and Structured Outputs built from the zod schema. Has `import "server-only"`, so the key can never reach the browser. Timeout `AI_TIMEOUT_MS` (default 20s), `maxRetries: 1`. Turns every failure into a safe `AiError` message |
 | `rule-parser.ts` | Splits text into sentences, reads `Label: value` pairs, compares by label. Used as the cross-check AND as the mock provider |
 | `verify.ts` | The hallucination guard: quote must be in the document, value must be in the quote, else `evidenceVerified=false` + `UNCERTAIN`; drops no-op changes; sets `ruleCheck` from the rule parser |
 | `provider.ts` | `AI_PROVIDER=mock` -> rule parser, anything else -> OpenAI. A missing key never silently falls back to the mock: it fails with a clear message |
@@ -388,3 +388,16 @@ as Beta Reviewer and Alpha Marketing and prints the status codes: 404, 404, 403.
 - Comparisons write one JSON log line each (see Phase 4).
 - Cut for time (listed in README "Known limitations"): audit log writes, read/unread alerts,
   login rate limiting, Origin header check, daily comparison cap, duplicate-upload check, PDF.
+
+## Deployment and AI provider notes
+
+- **Groq instead of OpenAI.** The same official `openai` SDK talks to Groq because Groq serves an
+  OpenAI-compatible API. `OPENAI_BASE_URL=https://api.groq.com/openai/v1` and
+  `OPENAI_MODEL=openai/gpt-oss-120b` select it. Remove the base URL and set an OpenAI model and key
+  to use OpenAI again; no code changes.
+- **Database.** The Render Postgres was created separately, so `render.yaml` only defines the web
+  service. The web service uses the Internal URL (private network, no SSL needed). From a laptop
+  (seeding, tests) use the External URL with `?sslmode=verify-full`, because Render only accepts
+  SSL connections from outside. Prisma's CLI adds SSL on its own; the `pg` driver the app uses does not.
+- **Tests on Render.** `DATABASE_URL_TEST` is the External URL with `&schema=test`, so tests run in
+  their own Postgres schema and never touch the demo data in `public`.

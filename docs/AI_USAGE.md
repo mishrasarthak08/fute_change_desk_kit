@@ -18,7 +18,8 @@ This table grows with every phase.
 
 ## Runtime AI
 
-The app calls the OpenAI API (Phase 4) to list changes between two document versions. Every
+The app calls an OpenAI-compatible API through the official `openai` SDK (deployed on Groq with
+`openai/gpt-oss-120b`; OpenAI works by changing env vars only) to list changes between two document versions. Every
 AI answer is checked against the real document text before a reviewer sees it.
 
 ## Third-party libraries
