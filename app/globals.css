@@ -57,6 +57,14 @@
     transform: scaleX(0);
   }
 }
+@keyframes redraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 @keyframes draw-line {
   to {
     stroke-dashoffset: 0;
