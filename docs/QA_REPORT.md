@@ -153,3 +153,10 @@ links); Compare was clickable with only one version (now disabled, the API still
 long values squeezed the dotted leader on the specification sheet.
 
 Screenshots in `docs/screenshots/` were retaken from a clean local run at 1440 x 900.
+
+**Live site after the merge (commit `2f2bdff`, 2026-12-21).** `/api/health` reported the merged
+commit with the database up and AI configured. Only read-only checks were run live, so no extra
+QA data was created: API login and logout for all 6 accounts, wrong password 401, no session 401
+and redirect (15/15 PASS); in a browser, the login error, login lands on `/overview`, logout, the
+overview for designer, reviewer and marketing, the project page, the review desk, the Marketing
+alerts and feed with no Approve button, and Beta opening an Alpha project URL gets a 404 (12/12 PASS).
