@@ -90,10 +90,10 @@ describe("AI parsing and verification", () => {
     expect(verified.every((c) => c.evidenceVerified && c.ruleCheck === "CONFIRMED")).toBe(true);
   });
 
-  it("fills departments from the config table when the AI names none", () => {
-    const noDepartments = ruleDiff(V1, V2).map((c) => ({ ...c, affectedDepartments: [] }));
-    const verified = verifyChanges(noDepartments, V1, V2);
-    expect(verified.map((c) => c.affectedDepartments)).toEqual([
+  it("adds the config table's departments to the AI's list", () => {
+    const fromAi = ruleDiff(V1, V2).map((c, i) => ({ ...c, affectedDepartments: i === 2 ? ["SALES" as const] : [] }));
+    const verified = verifyChanges(fromAi, V1, V2);
+    expect(verified.map((c) => [...c.affectedDepartments].sort())).toEqual([
       ["DESIGN", "MARKETING"],
       ["DESIGN", "MARKETING", "SALES"],
       ["MARKETING", "SALES"],
