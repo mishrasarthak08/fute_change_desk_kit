@@ -1,4 +1,4 @@
-// GET /api/health -> { ok, db, ai }. Public; used by Render's health check.
+// GET /api/health -> { ok, db, ai, commit }. Public; used by Render's health check.
 // Never echoes the key itself, only whether one is set.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
@@ -15,5 +15,7 @@ export async function GET() {
   }
   const provider = process.env.AI_PROVIDER ?? "openai";
   const ai = provider === "mock" || process.env.OPENAI_API_KEY ? "configured" : "missing";
-  return NextResponse.json({ ok: db === "up", db, ai, provider }, { status: db === "up" ? 200 : 503 });
+  // Render sets RENDER_GIT_COMMIT; shows which commit is live.
+  const commit = process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? null;
+  return NextResponse.json({ ok: db === "up", db, ai, provider, commit }, { status: db === "up" ? 200 : 503 });
 }
