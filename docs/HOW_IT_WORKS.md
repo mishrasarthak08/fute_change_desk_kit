@@ -21,9 +21,9 @@ which run on Node.js). PostgreSQL stores the data, and Prisma is the layer that 
 | `prisma.config.ts` | Tells Prisma where the schema, migrations and database URL are | Prisma 7 moved this out of `package.json` |
 | `prisma/schema.prisma` | Database tables (empty until Phase 1) | Single readable source for the data model |
 | `next.config.ts` | Next.js settings | See "Why cacheComponents is off" below |
-| `vitest.config.ts` | Test runner settings | Runs `tests/**/*.test.ts` one file at a time |
+| `vitest.config.mts` | Test runner settings | Points tests at the test database, one file at a time |
 | `tests/setup-guard.test.ts` | Checks the env template and `.gitignore` | Catches a leaked secret early |
-| `scripts/*.ts` | Stubs for `seed`, `org:sync`, `org:add-user` | Filled in during Phase 1 |
+| `scripts/*.ts` | Thin command-line wrappers (see Phase 1) | Logic lives in `lib/` so tests can call it |
 
 ### Commands
 
@@ -35,7 +35,7 @@ which run on Node.js). PostgreSQL stores the data, and Prisma is the layer that 
 | `npm run typecheck` | `tsc --noEmit`: type errors without building |
 | `npm test` | Vitest, once (not watch mode) |
 | `npm run db:reset` | Drops the local database and re-applies all migrations |
-| `npm run seed`, `org:sync`, `org:add-user` | Phase 1 |
+| `npm run seed`, `org:sync`, `org:add-user` | See Phase 1 below |
 
 `npm install` also runs `prisma generate` (the `postinstall` script), which writes the typed
 database client to `lib/generated/prisma`. That folder is generated, so it is not committed.
@@ -62,5 +62,92 @@ database client to `lib/generated/prisma`. That folder is generated, so it is no
 |---|---|
 | Local database port (if 5432 is taken) | `DB_PORT` in `.env`, plus the port inside `DATABASE_URL` and `DATABASE_URL_TEST` |
 | Database name or user for local dev | `docker-compose.yml` and the URLs in `.env` |
-| Which files count as tests | `include` in `vitest.config.ts` |
+| Which files count as tests | `include` in `vitest.config.mts` |
 | An `npm run` command | `scripts` in `package.json` |
+
+## Phase 1: schema, organisation config, seed
+
+### The data model (`prisma/schema.prisma`)
+
+Read it top to bottom; every model has a comment. The key ideas:
+
+- **Every tenant table has `orgId`** (users, projects, versions, comparisons, changes, decisions,
+  facts, alerts, audit log), with an index on it. Later phases always filter by the `orgId` from
+  the logged-in user's session. That one rule is what keeps Alpha and Beta apart.
+- **`DocumentVersion` is never updated or deleted.** A new upload becomes version N+1, and
+  `@@unique([projectId, versionNumber])` makes two uploads with the same number impossible.
+- **`ChangeItem.status`** starts at `PENDING_REVIEW` and moves once to `APPROVED` or `REJECTED`.
+- **`ReviewDecision` is append-only history**: rows are inserted, never changed.
+- **`CurrentFact`** is the project's approved state, one row per field
+  (`@@unique([projectId, field])`). Only the approval step (Phase 5) writes to it.
+- **`AlertRead`** records who has read which alert, so "unread" is per user, not per alert.
+
+Two small additions to the spec's model, both from the spec's own text:
+`Comparison.truncated` (SPEC 8 says to record when a document was cut short) and
+`ChangeItem.rationale` (the AI explains why it chose those departments; the reviewer sees it).
+
+The first migration is in `prisma/migrations/<timestamp>_init/migration.sql`: plain SQL you can
+read. To change the schema: edit `schema.prisma`, run `npx prisma migrate dev --name <what>`,
+then `npx prisma generate`, and commit the new migration folder.
+
+### Organisation config (`config/organizations.json`, `lib/org-config.ts`)
+
+The JSON file is the only place a client organisation is defined: name, branding colour and
+logo text, who may approve, whether comments are required, upload and comparison limits, and
+its projects.
+
+- `lib/org-config.ts` has the zod schema. It uses `strictObject`, so a misspelt key such as
+  `requireCommentOnAprove` is an error, not a silent `undefined`.
+- `npm run org:sync` (`scripts/org-sync.ts` -> `lib/org-sync.ts`) validates the file and copies
+  each organisation into the `Organization` table. The settings go in `Organization.config`.
+- At runtime the app reads settings from the database row with `getOrgSettings(org)`, not from
+  the file. So **after editing the JSON, run `npm run org:sync`** for the change to take effect.
+- Sync never deletes. Removing a project from the JSON leaves its data in the database.
+
+Alpha and Beta differ on purpose: Beta has `requireCommentOnApprove: true`. The demo shows a
+behaviour difference with zero code changes.
+
+### Users and seed
+
+- `lib/users.ts`: `createUser` (fails if the email exists) and `upsertUser` (create or update,
+  used by the seed). Passwords are hashed with bcrypt (cost 12); emails are lower-cased.
+- `npm run org:add-user -- --org beta --email x@beta.test --role REVIEWER --name "X"` creates a
+  user. The password comes from `SEED_PASSWORD`, or you are asked for it. It is never a
+  command-line flag, so it never ends up in shell history.
+- `lib/seed.ts` + `npm run seed`: syncs orgs, upserts the 6 demo users with `SEED_PASSWORD`, and
+  adds `sample-data/beta_project_b_v1.txt` as Maple Court version 1 (uploaded by Beta Designer)
+  only if Maple Court has no versions yet. Running it twice changes nothing new.
+  Alpha versions are not seeded: the demo uploads them live.
+
+`npm run db:reset` wipes the local database and re-applies migrations; follow it with `npm run seed`.
+Prisma refuses to run it when it detects an AI agent unless the user has consented; run by you
+in a terminal it works normally.
+
+### Database client (`lib/db.ts`)
+
+Creates the single Prisma client. Prisma 7 connects through `@prisma/adapter-pg`. In development
+the client is kept on `globalThis`, because Next.js reloads modules on each edit and would
+otherwise open a new connection pool every time.
+
+### Tests and the test database
+
+- `vitest.config.mts` loads `.env`, then points `DATABASE_URL` at `DATABASE_URL_TEST`. It refuses
+  to run if the two are the same, so tests can never wipe your dev data.
+- `tests/helpers/global-setup.ts` runs `prisma migrate deploy` on the test database once.
+- `tests/helpers/db.ts` `resetTestDatabase()` empties every table (and refuses unless the URL
+  contains `_test`). Each DB test file calls it in `beforeAll`.
+- `tests/org-config.test.ts`: the real config is valid, Alpha and Beta differ, typos and bad
+  roles/colours/duplicate slugs are rejected.
+- `tests/seed.test.ts`: seed twice -> 2 orgs, 2 projects, 6 users, 1 version; passwords hashed;
+  settings readable from the database.
+
+### Where to change things (Phase 1)
+
+| To change... | Edit |
+|---|---|
+| Add a client organisation ("Gamma") | Add an entry to `config/organizations.json`, run `npm run org:sync`, then `npm run org:add-user` |
+| Who may approve, or comment rules | `approval` in `config/organizations.json`, then `npm run org:sync` |
+| Add a new org setting | `orgSettingsSchema` in `lib/org-config.ts` + every entry in the JSON |
+| Demo users | `DEMO_USERS` in `lib/seed.ts` |
+| Password length rule | `MIN_PASSWORD_LENGTH` in `lib/users.ts` |
+| A table or column | `prisma/schema.prisma`, then `npx prisma migrate dev --name <what>` |

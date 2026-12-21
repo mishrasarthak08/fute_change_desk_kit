@@ -1,4 +1,7 @@
-// Database schema. Models are added in Phase 1 (see docs/SPEC.md section 2).
+// Database schema (docs/SPEC.md section 2).
+//
+// Multi-tenancy rule: every tenant table has an orgId column with an index.
+// Every query on tenant data filters by the orgId from the logged-in user's session.
 
 generator client {
   provider = "prisma-client"
@@ -7,4 +10,268 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  DESIGNER
+  REVIEWER
+  MARKETING
+  SALES
+}
+
+enum Department {
+  DESIGN
+  MARKETING
+  SALES
+}
+
+enum ComparisonStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum ImpactBasis {
+  STATED
+  INFERRED
+  UNCERTAIN
+}
+
+enum RuleCheck {
+  CONFIRMED
+  NOT_CONFIRMED
+}
+
+enum ChangeStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum Decision {
+  APPROVED
+  REJECTED
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  // Branding, approval rules and limits from config/organizations.json (written by org:sync).
+  config    Json
+  createdAt DateTime @default(now())
+
+  users            User[]
+  projects         Project[]
+  documentVersions DocumentVersion[]
+  comparisons      Comparison[]
+  changeItems      ChangeItem[]
+  reviewDecisions  ReviewDecision[]
+  currentFacts     CurrentFact[]
+  alerts           Alert[]
+  auditLogs        AuditLog[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  orgId        String
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role
+  createdAt    DateTime @default(now())
+
+  org              Organization      @relation(fields: [orgId], references: [id])
+  uploadedVersions DocumentVersion[]
+  comparisons      Comparison[]
+  reviewDecisions  ReviewDecision[]
+  alertReads       AlertRead[]
+
+  @@index([orgId])
+}
+
+model Project {
+  id        String   @id @default(cuid())
+  orgId     String
+  name      String
+  code      String
+  createdAt DateTime @default(now())
+
+  org          Organization      @relation(fields: [orgId], references: [id])
+  versions     DocumentVersion[]
+  comparisons  Comparison[]
+  changeItems  ChangeItem[]
+  currentFacts CurrentFact[]
+  alerts       Alert[]
+
+  @@unique([orgId, code])
+  @@index([orgId])
+}
+
+// Versions are never updated or deleted. A new upload gets max(versionNumber) + 1.
+model DocumentVersion {
+  id              String   @id @default(cuid())
+  orgId           String
+  projectId       String
+  versionNumber   Int
+  fileName        String
+  mimeType        String
+  sizeBytes       Int
+  originalContent Bytes // the raw uploaded file
+  extractedText   String   @db.Text
+  contentHash     String // sha256 of originalContent, used to spot identical re-uploads
+  uploadedById    String
+  createdAt       DateTime @default(now())
+
+  org             Organization @relation(fields: [orgId], references: [id])
+  project         Project      @relation(fields: [projectId], references: [id])
+  uploadedBy      User         @relation(fields: [uploadedById], references: [id])
+  comparisonsFrom Comparison[] @relation("ComparisonFrom")
+  comparisonsTo   Comparison[] @relation("ComparisonTo")
+
+  @@unique([projectId, versionNumber])
+  @@index([orgId])
+}
+
+model Comparison {
+  id               String           @id @default(cuid())
+  orgId            String
+  projectId        String
+  fromVersionId    String
+  toVersionId      String
+  status           ComparisonStatus @default(PENDING)
+  attemptCount     Int              @default(0)
+  lastError        String? // safe message for the UI, never a stack trace
+  model            String?
+  promptTokens     Int?
+  completionTokens Int?
+  durationMs       Int?
+  // true when a document was cut to AI_MAX_CHARS before sending (SPEC section 8)
+  truncated        Boolean          @default(false)
+  rawResponse      Json?
+  createdById      String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  org         Organization    @relation(fields: [orgId], references: [id])
+  project     Project         @relation(fields: [projectId], references: [id])
+  fromVersion DocumentVersion @relation("ComparisonFrom", fields: [fromVersionId], references: [id])
+  toVersion   DocumentVersion @relation("ComparisonTo", fields: [toVersionId], references: [id])
+  createdBy   User            @relation(fields: [createdById], references: [id])
+  changeItems ChangeItem[]
+
+  @@index([orgId])
+  @@index([fromVersionId, toVersionId])
+}
+
+model ChangeItem {
+  id               String       @id @default(cuid())
+  orgId            String
+  projectId        String
+  comparisonId     String
+  field            String
+  oldValue         String
+  newValue         String
+  evidenceOld      String
+  evidenceNew      String
+  departments      Department[]
+  suggestedAction  String
+  // why the AI picked these departments (shown to the reviewer)
+  rationale        String       @default("")
+  impactBasis      ImpactBasis
+  evidenceVerified Boolean
+  ruleCheck        RuleCheck
+  status           ChangeStatus @default(PENDING_REVIEW)
+  createdAt        DateTime     @default(now())
+  decidedAt        DateTime?
+
+  org          Organization     @relation(fields: [orgId], references: [id])
+  project      Project          @relation(fields: [projectId], references: [id])
+  comparison   Comparison       @relation(fields: [comparisonId], references: [id])
+  decisions    ReviewDecision[]
+  currentFacts CurrentFact[]
+  alerts       Alert[]
+
+  @@index([orgId])
+  @@index([orgId, status])
+}
+
+// Append-only decision history: rows are only ever inserted, never updated or deleted.
+model ReviewDecision {
+  id           String   @id @default(cuid())
+  orgId        String
+  changeItemId String
+  reviewerId   String
+  decision     Decision
+  comment      String   @default("")
+  createdAt    DateTime @default(now())
+
+  org        Organization @relation(fields: [orgId], references: [id])
+  changeItem ChangeItem   @relation(fields: [changeItemId], references: [id])
+  reviewer   User         @relation(fields: [reviewerId], references: [id])
+
+  @@index([orgId])
+  @@index([changeItemId])
+}
+
+// The project's approved state. Written ONLY by the approval transaction in lib/review.ts.
+model CurrentFact {
+  id             String   @id @default(cuid())
+  orgId          String
+  projectId      String
+  field          String
+  value          String
+  sourceChangeId String
+  updatedAt      DateTime @updatedAt
+
+  org          Organization @relation(fields: [orgId], references: [id])
+  project      Project      @relation(fields: [projectId], references: [id])
+  sourceChange ChangeItem   @relation(fields: [sourceChangeId], references: [id])
+
+  @@unique([projectId, field])
+  @@index([orgId])
+}
+
+model Alert {
+  id           String     @id @default(cuid())
+  orgId        String
+  projectId    String
+  changeItemId String
+  department   Department
+  message      String
+  createdAt    DateTime   @default(now())
+
+  org        Organization @relation(fields: [orgId], references: [id])
+  project    Project      @relation(fields: [projectId], references: [id])
+  changeItem ChangeItem   @relation(fields: [changeItemId], references: [id])
+  reads      AlertRead[]
+
+  @@index([orgId, department])
+}
+
+model AlertRead {
+  alertId String
+  userId  String
+  readAt  DateTime @default(now())
+
+  alert Alert @relation(fields: [alertId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@id([alertId, userId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  orgId      String
+  actorId    String? // null for system actions such as seeding
+  action     String // e.g. "version.upload", "comparison.run", "change.decide"
+  entityType String
+  entityId   String
+  meta       Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  org Organization @relation(fields: [orgId], references: [id])
+
+  @@index([orgId, createdAt])
 }

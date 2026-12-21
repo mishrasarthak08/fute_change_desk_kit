@@ -1,0 +1,18 @@
+[
+  {
+    "slug": "alpha",
+    "name": "Alpha Developments",
+    "branding": { "primaryColor": "#1F4E79", "logoText": "ALPHA" },
+    "approval": { "approverRoles": ["REVIEWER"], "requireCommentOnReject": true, "requireCommentOnApprove": false },
+    "limits": { "maxUploadKb": 512, "maxComparisonsPerDay": 50 },
+    "projects": [{ "code": "A", "name": "Cedar Heights" }]
+  },
+  {
+    "slug": "beta",
+    "name": "Beta Estates",
+    "branding": { "primaryColor": "#7A2E2E", "logoText": "BETA" },
+    "approval": { "approverRoles": ["REVIEWER"], "requireCommentOnReject": true, "requireCommentOnApprove": true },
+    "limits": { "maxUploadKb": 512, "maxComparisonsPerDay": 20 },
+    "projects": [{ "code": "B", "name": "Maple Court" }]
+  }
+]
