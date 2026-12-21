@@ -58,8 +58,8 @@ export function Panel({ className = "", children, ...rest }: React.HTMLAttribute
 export function SectionLabel({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <div className="mb-4 flex items-center gap-3">
-      <h2 className="shrink-0 font-mono text-[11px] font-medium tracking-[0.18em] text-muted uppercase">{children}</h2>
-      <span aria-hidden className="h-px flex-1 bg-line" />
+      <h2 className="min-w-0 font-mono text-[11px] font-medium tracking-[0.18em] text-muted uppercase">{children}</h2>
+      <span aria-hidden className="h-px min-w-6 flex-1 bg-line" />
       {aside}
     </div>
   );

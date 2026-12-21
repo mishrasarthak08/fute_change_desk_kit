@@ -30,7 +30,7 @@ function CountUp({ value }: { value: number }) {
 
 export function Pipeline({ stages }: { stages: Stage[] }) {
   return (
-    <ol className="relative grid gap-y-8 sm:grid-cols-[repeat(var(--n),minmax(0,1fr))]" style={{ "--n": stages.length } as React.CSSProperties}>
+    <ol className="relative grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-[repeat(var(--n),minmax(0,1fr))] sm:gap-x-0" style={{ "--n": stages.length } as React.CSSProperties}>
       {/* The connecting line, drawn from left to right once. */}
       <span aria-hidden className="absolute top-[7px] right-0 left-0 hidden h-px origin-left animate-[grow-x_1.1s_cubic-bezier(0.16,1,0.3,1)_both] bg-faint/70 sm:block" />
       {stages.map((stage, i) => (
@@ -42,7 +42,7 @@ export function Pipeline({ stages }: { stages: Stage[] }) {
           >
             <span className="absolute inset-[4px] rounded-full bg-[var(--brand)]" />
           </span>
-          <p className="mt-5 font-display text-[56px] leading-none font-light tracking-[-0.03em]">
+          <p className="mt-4 font-display text-[44px] leading-none sm:mt-5 sm:text-[56px] font-light tracking-[-0.03em]">
             <CountUp value={stage.value} />
           </p>
           <p className="mt-3 font-mono text-[11px] font-medium tracking-[0.16em] text-ink uppercase">{stage.label}</p>
