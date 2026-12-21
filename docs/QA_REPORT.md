@@ -72,3 +72,34 @@ matches is a key.
 2. **Timeout message said "0s" for a 1 ms timeout.** Now "1 ms" under one second (commit `bb43eed`).
 3. **Which commit is live was not visible.** `/api/health` now returns `commit` from Render's
    `RENDER_GIT_COMMIT` (commit `69a17fd`).
+
+## Stage 3: after the UI redesign (2026-12-21)
+
+Every Stage 1 check was run again on the redesigned build, locally from a freshly seeded test
+schema and live on Render commit `8f09601` (confirmed with `/api/health`). The browser checks
+now also click Approve and Reject on the new change cards.
+
+| # | Check | Local | Live |
+|---|---|---|---|
+| 1 | Login and logout for all 6 accounts; wrong password error on the form; no session 401 / redirect | PASS | PASS |
+| 2 | V1 and V2 uploaded and listed with number, file, uploader, time; V1 text unchanged | PASS | PASS |
+| 3 | All three invalid files rejected with a friendly message (API and upload form) | PASS | PASS |
+| 4 | Real AI: exactly 3 changes, no apartment mix, every field filled, departments always set | PASS | PASS |
+| 5 | `AI_TIMEOUT_MS=1`: FAILED card with "AI request timed out after 1 ms." and Retry; retry SUCCEEDED; versions untouched | PASS | local only |
+| 6 | Approve one, reject one with a comment; history shows both; UI reject without comment shows the error; UI approve shows a toast | PASS | PASS |
+| 7 | Approved change in feed and current facts; rejected one in neither | PASS | PASS |
+| 8 | Marketing sees the alert; no Approve button on `/review` or `/feed` | PASS | PASS |
+| 9 | Beta opens the Alpha project URL: 404 page; `api-denial-demo.sh`: 404, 404, 403 | PASS | PASS |
+| 10 | Marketing 403, Designer 403, no cookie 401, double approve 409 | PASS | PASS |
+| 11 | Beta approve without comment 400, with comment 200; Alpha approve without comment 200 | PASS | PASS |
+| 12 | No secrets in history; `openai` only in a `server-only` file | PASS | n/a |
+| 13 | `npm test` 22 passed, lint and typecheck clean, Linux `npm ci && npm run build` (node:22-slim container) passes | PASS | n/a |
+| 14 | README covers SPEC section 14, now with screenshots | PASS | n/a |
+
+Also checked: the layout at 1366 x 860 and at 390 px wide (sidebar turns into a top bar with
+a scrolling nav; the approved-facts panel moves above the comparisons).
+
+Nothing is failing. Note: the live database now holds the QA data (Alpha versions 1 to 6,
+several comparisons and decisions, and extra Beta versions).
+
+Screenshots of the redesigned app are in `docs/screenshots/` (taken locally from a clean run).

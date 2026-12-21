@@ -185,6 +185,17 @@ per-million-token prices for the model in the Groq console (console.groq.com) an
 Cost per comparison = prompt tokens x input price + completion tokens x output price. A pair
 that already succeeded is never sent again, so each version pair is paid for once.
 
+## Screenshots
+
+Backup in case the live demo is slow (free Render plan). Taken from a clean local run; the QA
+results are in [docs/QA_REPORT.md](docs/QA_REPORT.md).
+
+| | |
+|---|---|
+| ![Login](docs/screenshots/01-login.png) Login | ![Project detail](docs/screenshots/02-project-detail.png) Project detail: comparison, versions, approved facts |
+| ![Review](docs/screenshots/03-review-three-changes.png) Review: the 3 changes found by AI | ![Feed](docs/screenshots/04-feed.png) Feed of approved changes |
+| ![Marketing alerts](docs/screenshots/05-marketing-alerts.png) Alerts for Alpha Marketing | ![Beta denied](docs/screenshots/06-beta-denied.png) Beta Reviewer opening an Alpha project: not found |
+
 ## Known limitations
 
 Cut for time, in order to deliver every required workflow end to end:
@@ -201,6 +212,9 @@ Cut for time, in order to deliver every required workflow end to end:
 - Comparisons run inside the request (no job queue). Fine for short briefs and a long-running
   Render server; long documents would need a background worker.
 - The free Render plan sleeps when idle, so the first request after a pause is slow.
+- The AI's answer varies a little between runs even at temperature 0 (wording, impact label,
+  departments). The evidence check and the department table in `config/field-departments.json`
+  keep the result safe, but the suggested action text will not be identical every time.
 
 ## Time spent
 
