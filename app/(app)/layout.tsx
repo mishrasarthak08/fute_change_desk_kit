@@ -1,61 +1,38 @@
-// Layout for every logged-in page: checks the session and shows the org-branded sidebar.
+// Layout for every logged-in page: checks the session and draws the org-branded shell.
 // The (app) folder name is a route group: it does not appear in the URL.
 import { requirePageUser } from "@/lib/auth";
-import { countAlerts } from "@/lib/changes";
+import { listAlerts } from "@/lib/changes";
+import { alertsSeenAt } from "@/lib/page-helpers";
 import { can } from "@/lib/permissions";
-import { LogoutButton } from "@/components/logout-button";
 import { SidebarNav, type NavItem } from "@/components/sidebar-nav";
-import { RoleBadge } from "@/components/ui";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePageUser();
   const { branding } = user.org.settings;
-  const alertCount = await countAlerts(user);
+  const [alerts, seenAt] = await Promise.all([listAlerts(user), alertsSeenAt(user.id)]);
+  const unread = alerts.filter((a) => a.createdAt > seenAt).length;
 
-  // Only links the role can use. The pages and API check permissions again on the server.
+  // Only links the role can use. The pages and the API check permissions again on the server.
   const nav: NavItem[] = [
+    { href: "/overview", label: "Overview", icon: "overview" },
     { href: "/projects", label: "Projects", icon: "projects" },
-    ...(can(user, "viewPendingChanges") ? [{ href: "/review", label: "Review", icon: "review" } as const] : []),
+    ...(can(user, "viewPendingChanges") ? [{ href: "/review", label: "Review desk", icon: "review" } as const] : []),
     { href: "/feed", label: "Feed", icon: "feed" },
-    { href: "/alerts", label: "Alerts", icon: "alerts", count: alertCount },
+    { href: "/alerts", label: "Alerts", icon: "alerts" },
   ];
 
   return (
     // The org colour comes from config/organizations.json and drives every accent via --brand.
-    <div
-      style={{ "--brand": branding.primaryColor } as React.CSSProperties}
-      className="brand-scope min-h-screen lg:grid lg:grid-cols-[16rem_1fr]"
-    >
-      <aside className="border-b border-line bg-surface lg:border-r lg:border-b-0">
-        <div className="lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
-          <div className="flex items-center justify-between gap-4 px-5 pt-5 pb-4 lg:block lg:px-6 lg:pt-7">
-            <div>
-              <p className="font-display text-lg leading-tight font-medium">Project Change Desk</p>
-              <p className="mt-1 flex items-center gap-2 text-sm">
-                <span className="rounded bg-[var(--brand)] px-1.5 py-0.5 text-[11px] font-bold tracking-wider text-white">
-                  {branding.logoText}
-                </span>
-                <span className="font-medium text-[var(--brand)]">{user.org.name}</span>
-              </p>
-            </div>
-          </div>
-          <div className="px-3 pb-3 lg:flex-1 lg:px-4 lg:pt-4">
-            <SidebarNav items={nav} />
-          </div>
-          <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 lg:block lg:px-6 lg:py-5">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{user.name}</p>
-              <div className="mt-1">
-                <RoleBadge role={user.role} />
-              </div>
-            </div>
-            <div className="lg:mt-3 lg:-ml-2">
-              <LogoutButton />
-            </div>
-          </div>
-        </div>
-      </aside>
-      <main className="mx-auto w-full max-w-[1200px] px-5 py-8 sm:px-8 lg:px-12 lg:py-12">{children}</main>
+    <div style={{ "--brand": branding.primaryColor } as React.CSSProperties} className="brand-scope min-h-screen">
+      <SidebarNav
+        items={nav}
+        unreadAlerts={unread}
+        org={{ name: user.org.name, logoText: branding.logoText }}
+        user={{ name: user.name, role: user.role }}
+      />
+      <div className="lg:pl-64">
+        <main className="reveal mx-auto w-full max-w-[1320px] px-5 pt-8 pb-16 sm:px-8 lg:px-12 lg:pt-10">{children}</main>
+      </div>
     </div>
   );
 }

@@ -1,26 +1,34 @@
 @import "tailwindcss";
 
 /*
-  Design tokens. The org's brand colour is NOT here: app/(app)/layout.tsx sets --brand from
-  config/organizations.json, so Alpha and Beta look different without code changes.
+  "The architect's desk": drafting paper, hairline rules, deep ink, one accent.
+  The accent is NOT here: app/(app)/layout.tsx sets --brand from config/organizations.json,
+  so Alpha and Beta look different without code changes.
 */
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", monospace;
 
-  --color-canvas: #f7f5f0; /* page background */
-  --color-surface: #ffffff; /* cards */
-  --color-ink: #1c1c1c; /* main text */
+  --color-canvas: #f7f5f0; /* drafting paper */
+  --color-paper: #fcfbf8; /* sheets and cards, a touch lighter than the canvas */
+  --color-surface: #ffffff;
+  --color-ink: #1c1c1c; /* main text, 16:1 on canvas */
+  --color-night: #14130f; /* sidebar and login panel */
+  --color-night-line: #2b2924; /* hairlines on night */
+  --color-night-muted: #b5afa3; /* secondary text on night, 8.6:1 */
   --color-muted: #5f5b54; /* secondary text, 6:1 on canvas */
-  --color-faint: #8a857c; /* icons and dividers only, not text */
-  --color-line: #e7e2d9; /* borders */
-  --color-sunken: #f1eee7; /* quote blocks, inputs on hover */
+  --color-faint: #8a857c; /* icons and rules only, not body text */
+  --color-line: #e2dcd1; /* hairline borders */
+  --color-sunken: #f0ece4;
 
-  --shadow-card: 0 1px 2px rgb(28 28 28 / 0.04), 0 4px 16px -6px rgb(28 28 28 / 0.08);
-  --shadow-raised: 0 2px 4px rgb(28 28 28 / 0.05), 0 12px 32px -12px rgb(28 28 28 / 0.18);
+  --shadow-float: 0 1px 2px rgb(20 19 15 / 0.06), 0 16px 40px -16px rgb(20 19 15 / 0.28);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   --animate-soft-pulse: soft-pulse 1.6s ease-in-out infinite;
-  --animate-toast-in: toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-toast-in: fade-up 220ms var(--ease-out-expo) both;
+  --animate-drawer-in: drawer-in 320ms var(--ease-out-expo) both;
 }
 
 @keyframes soft-pulse {
@@ -28,34 +36,53 @@
     opacity: 0.45;
   }
 }
-@keyframes toast-in {
+@keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes drawer-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes draw-line {
+  to {
+    stroke-dashoffset: 0;
   }
 }
 
 :root {
-  /* Fallback for pages outside the org layout (login, errors). */
-  --brand: #2b2a27;
+  /* Fallback accent outside the org layout (login, global errors). */
+  --brand: #8a6a3b;
 }
 
 /* Tints are recomputed wherever --brand is set (the org layout adds this class). */
 :root,
 .brand-scope {
-  --brand-tint: color-mix(in oklab, var(--brand) 8%, white);
-  --brand-soft: color-mix(in oklab, var(--brand) 16%, white);
+  --brand-tint: color-mix(in oklab, var(--brand) 9%, white);
+  --brand-soft: color-mix(in oklab, var(--brand) 22%, white);
+  --brand-strong: color-mix(in oklab, var(--brand) 82%, black);
 }
 
 html {
-  background: var(--color-canvas);
+  background-color: var(--color-canvas);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
 }
 
 body {
   font-family: var(--font-sans);
-  font-feature-settings: "cv11", "ss01";
+  font-size: 15px;
+  line-height: 1.55;
+  /* Paper grain: SVG noise at 3.5% opacity. Pure texture, never behind small text contrast. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.08 0 0 0 0 0.07 0 0 0 0 0.06 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 ::selection {
@@ -68,6 +95,10 @@ body {
   outline-offset: 2px;
   border-radius: 4px;
 }
+/* On the dark sidebar the brand colour can be too dark to see, so the ring is light there. */
+.on-night :focus-visible {
+  outline-color: #f7f5f0;
+}
 
 a {
   text-underline-offset: 3px;
@@ -77,12 +108,52 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+/* Faint blueprint grid behind page headers (1px lines, 3% ink). */
+.blueprint {
+  background-image:
+    linear-gradient(to right, rgb(20 19 15 / 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(20 19 15 / 0.03) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Page content fades up 8px, 40ms apart per section. CSS only, so it works before JavaScript. */
+.reveal > * {
+  animation: fade-up 320ms var(--ease-out-expo) both;
+}
+.reveal > *:nth-child(2) { animation-delay: 40ms; }
+.reveal > *:nth-child(3) { animation-delay: 80ms; }
+.reveal > *:nth-child(4) { animation-delay: 120ms; }
+.reveal > *:nth-child(5) { animation-delay: 160ms; }
+.reveal > *:nth-child(n + 6) { animation-delay: 200ms; }
+
+/* A self-drawing hairline: set --len to the path length. */
+.draw {
+  stroke-dasharray: var(--len, 1000);
+  stroke-dashoffset: var(--len, 1000);
+  animation: draw-line var(--draw-duration, 1.2s) var(--ease-out-expo) var(--draw-delay, 0s) forwards;
+}
+
+/* Linked-to entries (e.g. /feed#change-...) get a brand wash. */
+:target {
+  scroll-margin-top: 6rem;
+}
+.target-highlight:target {
+  background-color: var(--brand-tint);
+  border-radius: 12px;
+}
+
+dialog::backdrop {
+  background: rgb(20 19 15 / 0.35);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
