@@ -2,6 +2,29 @@
 
 Plain-language notes for explaining and changing this code live. Updated after every phase.
 
+## Where to change things (quick reference)
+
+| To change... | Edit |
+|---|---|
+| Add a filter to `/review` (e.g. department) | `changeFiltersSchema` and `changesWhere` in `lib/changes.ts`, plus a `<select>` in `app/(app)/review/page.tsx` |
+| Sort order of the review list | `orderBy` in `listChanges` (`lib/changes.ts`) |
+| Upload validation (e.g. require a `Project:` line) | `validateUpload` in `lib/documents.ts` |
+| Comment rules (e.g. at least 10 characters to reject) | step 3 of `decide` in `lib/review.ts` |
+| A department-only feed (e.g. Sales) | `listFeed` in `lib/changes.ts` (add `departments: { has: "SALES" }`) and `app/(app)/feed/page.tsx` |
+| Departments a field affects | `config/field-departments.json` |
+| Departments a role sees alerts for | `departmentsForRole` in `lib/permissions.ts` |
+| What each role may do | `PERMISSIONS` in `lib/permissions.ts` |
+| Approval settings per org | `approval` in `config/organizations.json`, then `npm run org:sync` |
+| Add an organisation | `config/organizations.json` + `npm run org:sync` + `npm run org:add-user` |
+| AI prompt | `SYSTEM_PROMPT` in `lib/ai/openai-detector.ts` |
+| AI timeout, model, max characters | `AI_TIMEOUT_MS`, `OPENAI_MODEL`, `AI_MAX_CHARS` env vars |
+| Evidence-check rules | `verifyChanges` in `lib/ai/verify.ts` |
+| Session length | `SESSION_MAX_AGE_SECONDS` in `lib/session.ts` |
+| A table or column | `prisma/schema.prisma`, then `npx prisma migrate dev --name <what>` |
+
+Every change like these should come with a test case in `tests/workflow.test.ts` or
+`tests/access-control.test.ts`.
+
 ## Phase 0: the scaffold
 
 ### The big picture
@@ -20,7 +43,6 @@ which run on Node.js). PostgreSQL stores the data, and Prisma is the layer that 
 | `prisma/schema.prisma` | Database tables (empty until Phase 1) | Single readable source for the data model |
 | `next.config.ts` | Next.js settings | See "Why cacheComponents is off" below |
 | `vitest.config.mts` | Test runner settings | Points tests at the test database, one file at a time |
-| `tests/setup-guard.test.ts` | Checks the env template and `.gitignore` | Catches a leaked secret early |
 | `scripts/*.ts` | Thin command-line wrappers (see Phase 1) | Logic lives in `lib/` so tests can call it |
 
 ### Commands
