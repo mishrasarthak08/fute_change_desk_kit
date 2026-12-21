@@ -103,3 +103,53 @@ Nothing is failing. Note: the live database now holds the QA data (Alpha version
 several comparisons and decisions, and extra Beta versions).
 
 Screenshots of the redesigned app are in `docs/screenshots/` (taken locally from a clean run).
+
+## UI v2 "architect's desk" (2026-12-21)
+
+The whole UI was rebuilt on the branch `ui/v2` (overview page, project page in three zones,
+two-pane review desk, editorial feed, alerts inbox, new login and 404). No API route, `lib/`
+logic, schema, config or test changed (`git diff main -- app/api lib prisma config tests` shows
+only new read-only display helpers in `lib/page-helpers.ts`). Every check below ran on a
+production build (`next build` + `next start`) against a freshly seeded test schema, with real
+AI calls (Groq, `openai/gpt-oss-120b`).
+
+| # | Check | Local (branch) |
+|---|---|---|
+| 1 | Login and logout for all 6 accounts; wrong password error on the form; no session 401 / redirect; UI login lands on `/overview` | PASS |
+| 2 | V1 and V2 uploaded and listed with number, file, uploader, time; V1 text unchanged | PASS |
+| 3 | All three invalid files rejected with a friendly message (API and the new dropzone) | PASS |
+| 4 | Real AI: exactly 3 changes, no apartment mix, every field filled, departments always set | PASS |
+| 5 | `AI_TIMEOUT_MS=1` on a new version pair: red panel with "AI request timed out after 1 ms.", "Attempt 1" and Retry; all versions still listed; retry with the normal timeout SUCCEEDED on attempt 2 with 3 changes | PASS |
+| 6 | API: approve one, reject one with a comment; history shows both. Review desk: Reject without a comment shows the server's message under the decision bar; Approve shows the stamp and a toast, the change leaves the pending list and the next one is selected | PASS |
+| 7 | Approved change in feed and current facts ("was: limestone" on the specification sheet); rejected one in neither | PASS |
+| 8 | Marketing sees the alert (marked new, badge clears after opening `/alerts`, "Earlier" after a reload); clicking it opens and tints the entry in the feed; no Approve button on `/review` or `/feed` | PASS |
+| 9 | Beta opens the Alpha project URL: 404 "This page is not on the plans"; `api-denial-demo.sh`: 404, 404, 403 | PASS |
+| 10 | Marketing 403, Designer 403, no cookie 401, double approve 409 | PASS |
+| 11 | Beta approve without comment 400, with comment 200; Alpha approve without comment 200 | PASS |
+| 12 | `openai` only in a `server-only` file; no secrets added | PASS |
+| 13 | `npm test` 22 passed, lint, typecheck and `npm run build` clean | PASS |
+| 14 | Overview renders for designer, reviewer and marketing with only the stages each role may see | PASS |
+
+Also checked in a browser:
+
+- **Sizes:** 1366 x 768, 1920 x 1080 and 390 px wide. At 390 px the overview first scrolled
+  sideways (a long section label could not wrap) and the pipeline was very tall; both fixed. The
+  review desk becomes a list with a full-screen detail sheet (Escape or "All changes" closes it).
+- **Review desk:** arrow keys move through the list and keep focus on it; the selected change is
+  in the URL (`?change=`) and survives a reload.
+- **Reduced motion:** with "reduce motion" on, the pipeline numbers show their final values at
+  once, the login and 404 drawings appear fully drawn, nothing slides.
+- **Keyboard focus:** tabbing through the review desk, every focused control showed a visible
+  outline.
+- **Both orgs:** Alpha blue and Beta red on the sidebar, buttons, links and focus rings.
+- **Adding a filter:** the one-line department filter described in `docs/HOW_IT_WORKS.md` was
+  added, built and tried (`/review?status=all&department=SALES` listed 2 of 3 changes after one
+  change was made DESIGN-only), then removed again so it can be added live.
+
+Bugs found while building and fixed before merging: the phone review sheet did not cover the
+screen (the page fade left a `transform` behind, see HOW_IT_WORKS "Motion"); alert links did not
+tint the feed entry (client navigation does not update CSS `:target`, so alert links are plain
+links); Compare was clickable with only one version (now disabled, the API still refuses too);
+long values squeezed the dotted leader on the specification sheet.
+
+Screenshots in `docs/screenshots/` were retaken from a clean local run at 1440 x 900.

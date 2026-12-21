@@ -192,9 +192,10 @@ results are in [docs/QA_REPORT.md](docs/QA_REPORT.md).
 
 | | |
 |---|---|
-| ![Login](docs/screenshots/01-login.png) Login | ![Project detail](docs/screenshots/02-project-detail.png) Project detail: comparison, versions, approved facts |
-| ![Review](docs/screenshots/03-review-three-changes.png) Review: the 3 changes found by AI | ![Feed](docs/screenshots/04-feed.png) Feed of approved changes |
-| ![Marketing alerts](docs/screenshots/05-marketing-alerts.png) Alerts for Alpha Marketing | ![Beta denied](docs/screenshots/06-beta-denied.png) Beta Reviewer opening an Alpha project: not found |
+| ![Login](docs/screenshots/01-login.jpg) Login: the elevation draws itself once | ![Overview](docs/screenshots/07-overview.jpg) Overview for a reviewer: pipeline and changes waiting |
+| ![Project detail](docs/screenshots/02-project-detail.jpg) Project: specification sheet, version timeline, comparisons | ![Review](docs/screenshots/03-review-three-changes.jpg) Review desk: the 3 changes found by AI, with both documents |
+| ![Feed](docs/screenshots/04-feed.jpg) Feed of approved changes | ![Marketing alerts](docs/screenshots/05-marketing-alerts.jpg) Alerts inbox for Alpha Marketing |
+| ![Beta denied](docs/screenshots/06-beta-denied.jpg) Beta Reviewer opening an Alpha project: not found | |
 
 ## Known limitations
 
@@ -203,8 +204,9 @@ Cut for time, in order to deliver every required workflow end to end:
 - **PDF uploads:** only `.txt` is accepted (the brief allows TXT). `unpdf` is not wired in.
 - **Audit log:** the `AuditLog` table exists but only the seed writes to it. Decisions are still
   fully recorded in `ReviewDecision`, and AI runs in structured logs.
-- **Read/unread alerts:** the `AlertRead` table exists but there is no "mark as read"; the
-  sidebar shows the total alert count for the user's department.
+- **Read/unread alerts:** the `AlertRead` table exists but is not used. "New" alerts are the
+  ones since this browser last opened `/alerts` (a cookie), so a second browser shows them as new
+  again.
 - **Login rate limiting:** not implemented.
 - **CSRF:** relies on the `SameSite=Lax` session cookie; there is no extra Origin header check.
 - **Daily comparison cap:** `maxComparisonsPerDay` is in the config but not enforced.
