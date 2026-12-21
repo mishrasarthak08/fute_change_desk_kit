@@ -116,10 +116,3 @@ export function Skeleton({ className = "" }: { className?: string }) {
 export function Mono({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <span className={`font-mono text-[0.92em] tabular ${className}`}>{children}</span>;
 }
-
-// Older names, kept until every page uses the new ones.
-export const Card = Panel;
-export const RoleBadge = RoleChip;
-export function SectionTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
-  return <SectionLabel aside={aside}>{children}</SectionLabel>;
-}

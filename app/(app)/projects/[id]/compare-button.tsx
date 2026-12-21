@@ -50,10 +50,12 @@ export function CompareButton({ projectId, from, to }: { projectId: string; from
 
   return (
     <div className="space-y-3">
-      <button onClick={compare} disabled={busy} className={`${button.base} ${button.primary} w-full`}>
+      {/* Disabled until there are two versions (the API also refuses, this just saves a click). */}
+      <button onClick={compare} disabled={busy || !from} className={`${button.base} ${button.primary} w-full`}>
         {busy ? <Spinner /> : <GitCompareArrows aria-hidden className="size-4" />}
         {busy ? "Comparing..." : "Compare latest two versions"}
       </button>
+      {!from && <p className="text-xs text-muted">Needs at least two versions.</p>}
       {busy && (
         <ol aria-live="polite" className="space-y-2 rounded-lg border border-line bg-paper p-4 text-sm">
           {steps.map((label, i) => (
