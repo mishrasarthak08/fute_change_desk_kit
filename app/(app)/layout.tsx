@@ -2,11 +2,14 @@
 // The (app) folder name is a route group: it does not appear in the URL.
 import Link from "next/link";
 import { requirePageUser } from "@/lib/auth";
+import { countAlerts } from "@/lib/changes";
+import { can } from "@/lib/permissions";
 import { LogoutButton } from "@/components/logout-button";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePageUser();
   const { branding } = user.org.settings;
+  const alertCount = await countAlerts(user);
 
   return (
     <>
@@ -22,6 +25,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <span className="font-semibold text-[var(--org-color)]">{user.org.name}</span>
           <nav className="flex gap-4 text-sm">
             <Link href="/projects" className="underline">Projects</Link>
+            {can(user, "viewPendingChanges") && <Link href="/review" className="underline">Review</Link>}
+            <Link href="/feed" className="underline">Feed</Link>
+            <Link href="/alerts" className="underline">
+              Alerts <span className="rounded bg-[var(--org-color)] px-1.5 text-xs text-white">{alertCount}</span>
+            </Link>
           </nav>
           <span className="ml-auto text-sm">
             {user.name} · {user.role}

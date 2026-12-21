@@ -12,6 +12,7 @@ import { createVersion } from "@/lib/documents";
 import { HttpError } from "@/lib/http";
 import { seedDemoData } from "@/lib/seed";
 import { signSession } from "@/lib/session";
+import { decide } from "@/lib/review";
 import { resetTestDatabase } from "./helpers/db";
 
 const V1 = readFileSync("sample-data/alpha_project_a_v1.txt", "utf8");
@@ -145,5 +146,60 @@ describe("comparison failure and retry", () => {
     const again = await startComparison(designer, projectId, {}, timingOut);
     expect(again.status).toBe("SUCCEEDED");
     expect(await prisma.changeItem.count()).toBe(3);
+  });
+});
+
+describe("review decisions", () => {
+  let reviewer: SessionUser;
+  const change = (field: string) =>
+    prisma.changeItem.findFirstOrThrow({ where: { field, comparison: { projectId } } });
+
+  beforeAll(async () => {
+    reviewer = await login("alpha.reviewer@alpha.test");
+  });
+
+  it("approve -> CurrentFact updated, one alert per department, one history row", async () => {
+    const facade = await change("Entrance facade");
+    await decide(reviewer, facade.id, { decision: "APPROVED", comment: "" });
+
+    const fact = await prisma.currentFact.findUniqueOrThrow({
+      where: { projectId_field: { projectId, field: "Entrance facade" } },
+    });
+    expect(fact.value).toBe("terracotta");
+
+    const alerts = await prisma.alert.findMany({ where: { changeItemId: facade.id } });
+    expect(alerts.map((a) => a.department).sort()).toEqual(["DESIGN", "MARKETING"]);
+    expect(alerts[0].message).toBe(
+      "Cedar Heights: Entrance facade changed from limestone to terracotta (approved by Alpha Reviewer)",
+    );
+    expect(await prisma.reviewDecision.count({ where: { changeItemId: facade.id } })).toBe(1);
+  });
+
+  it("second approve on the same change -> 409", async () => {
+    const facade = await change("Entrance facade");
+    expect(await statusOf(decide(reviewer, facade.id, { decision: "APPROVED", comment: "" }))).toBe(409);
+    expect(await prisma.reviewDecision.count({ where: { changeItemId: facade.id } })).toBe(1);
+  });
+
+  it("reject without a comment -> 400 (Alpha requires a reason to reject)", async () => {
+    const clubhouse = await change("Clubhouse area");
+    expect(await statusOf(decide(reviewer, clubhouse.id, { decision: "REJECTED", comment: "" }))).toBe(400);
+  });
+
+  it("reject -> no CurrentFact, no alerts", async () => {
+    const clubhouse = await change("Clubhouse area");
+    await decide(reviewer, clubhouse.id, { decision: "REJECTED", comment: "Area not confirmed by the architect." });
+    expect(
+      await prisma.currentFact.findUnique({ where: { projectId_field: { projectId, field: "Clubhouse area" } } }),
+    ).toBeNull();
+    expect(await prisma.alert.count({ where: { changeItemId: clubhouse.id } })).toBe(0);
+    expect((await change("Clubhouse area")).status).toBe("REJECTED");
+  });
+
+  it("Beta's config requires a comment on approve; Alpha's does not", async () => {
+    const beta = await login("beta.reviewer@beta.test");
+    const alpha = await login("alpha.reviewer@alpha.test");
+    expect(beta.org.settings.approval.requireCommentOnApprove).toBe(true);
+    expect(alpha.org.settings.approval.requireCommentOnApprove).toBe(false);
   });
 });

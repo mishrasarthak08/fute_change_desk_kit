@@ -295,3 +295,60 @@ button when FAILED, and a link to the review page when SUCCEEDED.
 | Which departments a field affects | `config/field-departments.json` |
 | Evidence-check rules | `verifyChanges` in `lib/ai/verify.ts` |
 | Fields the AI returns | `aiChangeSchema` in `lib/ai/schema.ts` (+ `ChangeItem` in the Prisma schema) |
+
+## Phase 5: review, current facts, feed, alerts
+
+### The approval transaction (`lib/review.ts` `decide`)
+
+Everything happens inside ONE `prisma.$transaction`, so it all succeeds or nothing changes:
+
+1. Load the change with `where: { id, orgId: user.orgId }`. Another org's change -> 404.
+2. `assertCan(user, "approveChange")`: role must be in the org's `approval.approverRoles` -> 403.
+3. Comment rules from the org config -> 400 (Alpha: comment needed to reject; Beta: to approve too).
+4. `updateMany({ where: { id, orgId, status: "PENDING_REVIEW" } })`. If `count === 0` someone
+   already decided -> 409. This is what stops double approval, even with two clicks at once:
+   the database only lets one update match a still-pending row.
+5. Insert a `ReviewDecision` row (append-only history).
+6. APPROVED: upsert `CurrentFact(projectId, field)` with the new value, and create one `Alert`
+   per affected department. REJECTED: nothing else.
+
+`decide` is the only code that sets APPROVED and the only code that writes `CurrentFact`.
+
+Order matters: the org check (404) runs before the role check (403), so a Beta user learns
+nothing about Alpha's data, while an Alpha marketing user gets an honest "not allowed".
+
+### Reading (`lib/changes.ts`)
+
+- `listChanges(user, filters)`: filters are validated with `changeFiltersSchema`, then
+  `changesWhere()` builds the Prisma `where`, always with the user's `orgId`. Marketing and
+  Sales are forced to `status: APPROVED`.
+- `getChangeHistory`: decisions of one change. For Marketing/Sales a non-approved change is 404.
+- `listFeed`: approved changes, newest decision first.
+- `listAlerts` / `countAlerts`: alerts whose department is in `departmentsForRole(user.role)`
+  (Designer -> DESIGN, Marketing -> MARKETING, Sales -> SALES, Reviewer -> all).
+
+### Pages
+
+- `/review` (designers and reviewers; other roles see a message, and the API refuses them too):
+  status and project filters (a plain GET form, so the filters are in the URL), each change with
+  old -> new, both evidence quotes, departments, suggested action, the AI's reason, badges
+  (`components/change-badges.tsx`), Approve/Reject with comment for approvers
+  (`decision-form.tsx`), and an expandable decision history.
+- `/feed`: approved changes with who approved them and when.
+- `/alerts`: alerts for the user's department. The header shows the alert count.
+
+### Demo script
+
+`scripts/api-denial-demo.sh <base-url> <alpha-project-id> <alpha-change-id>` logs in with curl
+as Beta Reviewer and Alpha Marketing and prints the status codes: 404, 404, 403.
+
+### Where to change things (Phase 5)
+
+| To change... | Edit |
+|---|---|
+| Add a filter to `/review` (e.g. department) | `changeFiltersSchema` + one line in `changesWhere` (`lib/changes.ts`), then a `<select>` in `app/(app)/review/page.tsx` |
+| Sort order of pending changes | `orderBy` in `listChanges` (`lib/changes.ts`) |
+| Comment rules (e.g. minimum length) | step 3 in `decide` (`lib/review.ts`) and `decisionSchema` |
+| Alert message text | `message` in `decide` (`lib/review.ts`) |
+| Which departments a role sees | `departmentsForRole` in `lib/permissions.ts` |
+| Badge wording | `components/change-badges.tsx` |

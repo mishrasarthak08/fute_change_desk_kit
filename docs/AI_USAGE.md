@@ -12,6 +12,7 @@ The brief asks for disclosure of AI assistance and of third-party code.
 | Phase 2: sessions, auth, permissions, tenant lookups, error handling, login page, header, render.yaml | Written by Claude Code from SPEC sections 5, 6, 10 and 13, reviewed by the candidate |
 | Phase 3: upload validation, versions service and routes, project and version pages | Written by Claude Code from SPEC section 7, reviewed by the candidate |
 | Phase 4: AI schema, prompt, OpenAI detector, rule parser, verifier, comparison lifecycle, tests | Written by Claude Code from SPEC section 8, reviewed by the candidate |
+| Phase 5: approval transaction, change queries, review/feed/alerts pages, denial demo script, tests | Written by Claude Code from SPEC sections 9, 10 and 12, reviewed by the candidate |
 
 This table grows with every phase.
 
