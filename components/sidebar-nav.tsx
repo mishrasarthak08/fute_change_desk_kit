@@ -90,13 +90,20 @@ function UserCard({ user }: { user: Props["user"] }) {
 }
 
 export function SidebarNav({ items, unreadAlerts, org, user }: Props) {
-  const [unread, setUnread] = useState(unreadAlerts);
+  const [cleared, setCleared] = useState(false);
+  const [lastCount, setLastCount] = useState(unreadAlerts);
   const drawer = useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
 
-  useEffect(() => setUnread(unreadAlerts), [unreadAlerts]);
+  // A new count from the server (after navigation) replaces a locally cleared badge.
+  if (lastCount !== unreadAlerts) {
+    setLastCount(unreadAlerts);
+    setCleared(false);
+  }
+  const unread = cleared ? 0 : unreadAlerts;
+
   useEffect(() => {
-    const clear = () => setUnread(0);
+    const clear = () => setCleared(true);
     window.addEventListener(ALERTS_SEEN_EVENT, clear);
     return () => window.removeEventListener(ALERTS_SEEN_EVENT, clear);
   }, []);
