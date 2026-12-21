@@ -1,12 +1,13 @@
-import { ArrowUpRight, Building2, FileText } from "lucide-react";
 import Link from "next/link";
+import { FacadeIllustration } from "@/components/facade-illustration";
+import { EmptyState, Eyebrow, Mono, PageHeader } from "@/components/ui";
 import { requirePageUser } from "@/lib/auth";
 import { listChanges } from "@/lib/changes";
+import { listComparisons } from "@/lib/comparisons";
 import { listVersions } from "@/lib/documents";
-import { formatDate } from "@/lib/page-helpers";
+import { relativeTime } from "@/lib/page-helpers";
 import { can } from "@/lib/permissions";
 import { listProjectsForUser } from "@/lib/tenant";
-import { EmptyState, PageHeader } from "@/components/ui";
 
 export default async function ProjectsPage() {
   const user = await requirePageUser();
@@ -14,57 +15,63 @@ export default async function ProjectsPage() {
   const showPending = can(user, "viewPendingChanges");
 
   // A few small queries per project; fine for the handful of projects an org has.
-  const cards = await Promise.all(
+  const plates = await Promise.all(
     projects.map(async (project) => {
-      const [versions, pending] = await Promise.all([
+      const [versions, pending, comparisons] = await Promise.all([
         listVersions(user, project.id),
         showPending ? listChanges(user, { projectId: project.id, status: "PENDING_REVIEW" }) : [],
+        showPending ? listComparisons(user, project.id) : [],
       ]);
-      return { project, latest: versions[0], pendingCount: pending.length };
+      const dates = [versions[0]?.createdAt, comparisons[0]?.createdAt].filter((d): d is Date => Boolean(d));
+      const lastActivity = dates.sort((a, b) => b.getTime() - a.getTime())[0];
+      return { project, latest: versions[0], pendingCount: pending.length, lastActivity };
     }),
   );
 
   return (
     <>
-      <PageHeader title="Projects" description="Every project in your organisation, with its latest brief version." />
-      {cards.length === 0 ? (
-        <EmptyState icon={Building2}>No projects yet. Add one in config/organizations.json and run npm run org:sync.</EmptyState>
+      <PageHeader eyebrow={`Portfolio · ${user.org.name}`} title="Projects" description="Every development in your organisation, with its latest brief version." />
+      {plates.length === 0 ? (
+        <EmptyState>No projects yet. Add one in config/organizations.json and run npm run org:sync.</EmptyState>
       ) : (
-        <ul className="grid gap-5 md:grid-cols-2">
-          {cards.map(({ project, latest, pendingCount }) => (
+        <ul className="grid gap-6 md:grid-cols-2 2xl:grid-cols-3">
+          {plates.map(({ project, latest, pendingCount, lastActivity }) => (
             <li key={project.id}>
               <Link
                 href={`/projects/${project.id}`}
-                className="group block rounded-xl border border-line bg-surface p-6 shadow-card transition-[box-shadow,border-color] duration-200 hover:border-faint/60 hover:shadow-raised"
+                className="group block overflow-hidden rounded-xl border border-line bg-paper transition-[transform,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-faint/70 hover:shadow-float"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h2 className="font-display text-2xl font-medium">{project.name}</h2>
-                    <p className="mt-1 text-sm text-muted">Project code {project.code}</p>
-                  </div>
-                  <ArrowUpRight aria-hidden className="size-5 text-faint transition-colors duration-150 group-hover:text-[var(--brand)]" />
+                <div className="blueprint border-b border-line px-6 pt-6">
+                  <FacadeIllustration code={project.code} className="mx-auto h-40 w-full max-w-sm" />
                 </div>
-                <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-line pt-4 text-sm">
-                  <div>
-                    <dt className="text-muted">Latest version</dt>
-                    <dd className="tabular mt-0.5 flex items-center gap-1.5 font-medium">
-                      <FileText aria-hidden className="size-3.5 text-faint" />
-                      {latest ? `V${latest.versionNumber}` : "None yet"}
-                    </dd>
-                  </div>
-                  {showPending && (
+                <div className="p-6">
+                  <Eyebrow>Project {project.code}</Eyebrow>
+                  <h2 className="mt-2 font-display text-[32px] leading-tight font-normal tracking-[-0.01em]">{project.name}</h2>
+                  <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-line pt-4 text-sm">
                     <div>
-                      <dt className="text-muted">Pending changes</dt>
-                      <dd className="tabular mt-0.5 font-medium">
-                        {pendingCount > 0 ? <span className="text-amber-800">{pendingCount} to review</span> : "None"}
+                      <dt className="text-muted">Latest version</dt>
+                      <dd className="mt-1 font-medium">{latest ? <Mono>V{latest.versionNumber}</Mono> : "None yet"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Pending</dt>
+                      <dd className="mt-1 font-medium">
+                        {!showPending ? (
+                          <span className="text-muted">-</span>
+                        ) : pendingCount > 0 ? (
+                          <span className="text-amber-800">
+                            <Mono>{pendingCount}</Mono> to review
+                          </span>
+                        ) : (
+                          "None"
+                        )}
                       </dd>
                     </div>
-                  )}
-                  <div className={showPending ? "" : "col-span-2"}>
-                    <dt className="text-muted">Last updated</dt>
-                    <dd className="mt-0.5 font-medium">{latest ? formatDate(latest.createdAt) : "-"}</dd>
-                  </div>
-                </dl>
+                    <div>
+                      <dt className="text-muted">Last activity</dt>
+                      <dd className="mt-1 font-medium">{lastActivity ? <Mono>{relativeTime(lastActivity)}</Mono> : "-"}</dd>
+                    </div>
+                  </dl>
+                </div>
               </Link>
             </li>
           ))}

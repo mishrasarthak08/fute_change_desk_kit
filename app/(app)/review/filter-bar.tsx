@@ -1,40 +1,44 @@
 "use client";
 
-// Filters for /review. A plain GET form (works without JavaScript); with JavaScript it
-// applies as soon as a select changes. To add a filter: add a <select> here and the matching
-// field in changeFiltersSchema (lib/changes.ts).
-import { SlidersHorizontal } from "lucide-react";
+// Filters for the review desk. A plain GET form (works without JavaScript); with JavaScript it
+// applies as soon as a select changes. The page passes every URL value to changeFiltersSchema.
+//
+// To add a filter: add one entry to the list in filtersFor() below. `name` must be a field of
+// changeFiltersSchema in lib/changes.ts. "department" is already there, so for it this is the
+// only change; a brand-new field also needs one line in the schema and one in changesWhere.
 import { button } from "@/components/ui";
 
-type Props = { status: string; projectId: string; projects: { id: string; name: string }[] };
+type Option = [value: string, label: string];
+type Filter = { name: string; label: string; options: Option[] };
 
-const select =
-  "mt-1 block w-full min-w-44 rounded-lg border border-line bg-surface px-3 py-2 text-sm transition-colors duration-150 hover:border-faint focus:border-[var(--brand)] focus:outline-none";
+function filtersFor(projects: { id: string; name: string }[]): Filter[] {
+  return [
+    { name: "status", label: "Status", options: [["PENDING_REVIEW", "Pending review"], ["APPROVED", "Approved"], ["REJECTED", "Rejected"], ["all", "All statuses"]] },
+    { name: "projectId", label: "Project", options: [["", "All projects"], ...projects.map((p): Option => [p.id, p.name])] },
+  ];
+}
 
-export function FilterBar({ status, projectId, projects }: Props) {
+type Props = { values: Record<string, string | undefined>; projects: { id: string; name: string }[] };
+
+export function FilterBar({ values, projects }: Props) {
   return (
-    <form onChange={(e) => e.currentTarget.requestSubmit()} className="mb-8 flex flex-wrap items-end gap-4 rounded-xl border border-line bg-surface p-4 shadow-card">
-      <SlidersHorizontal aria-hidden className="mb-2.5 hidden size-4 text-faint sm:block" />
-      <label className="text-sm font-medium">
-        Status
-        <select name="status" defaultValue={status} className={select}>
-          <option value="PENDING_REVIEW">Pending review</option>
-          <option value="APPROVED">Approved</option>
-          <option value="REJECTED">Rejected</option>
-          <option value="all">All statuses</option>
-        </select>
-      </label>
-      <label className="text-sm font-medium">
-        Project
-        <select name="projectId" defaultValue={projectId} className={select}>
-          <option value="">All projects</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </label>
+    <form onChange={(e) => e.currentTarget.requestSubmit()} className="grid grid-cols-2 gap-3" aria-label="Filter changes">
+      {filtersFor(projects).map((filter) => (
+        <label key={filter.name} className="min-w-0 font-mono text-[10px] font-medium tracking-[0.16em] text-muted uppercase">
+          {filter.label}
+          <select
+            name={filter.name}
+            defaultValue={values[filter.name] ?? ""}
+            className="mt-1 block w-full truncate rounded-lg border border-line bg-paper px-2.5 py-2 font-sans text-sm tracking-normal text-ink normal-case transition-colors duration-200 hover:border-faint focus:border-[var(--brand)] focus:outline-none"
+          >
+            {filter.options.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
       <noscript>
         <button className={`${button.base} ${button.secondary}`}>Filter</button>
       </noscript>

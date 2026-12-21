@@ -6,7 +6,7 @@ Plain-language notes for explaining and changing this code live. Updated after e
 
 | To change... | Edit |
 |---|---|
-| Add a filter to `/review` (e.g. department) | `changeFiltersSchema` and `changesWhere` in `lib/changes.ts`, plus a `<select>` in `app/(app)/review/filter-bar.tsx` |
+| Add a filter to `/review` (e.g. department) | One entry in `filtersFor()` in `app/(app)/review/filter-bar.tsx`. A field not yet in `changeFiltersSchema` also needs one line there and one in `changesWhere` (`lib/changes.ts`). See "How to add a filter to the review desk" below |
 | Sort order of the review list | `orderBy` in `listChanges` (`lib/changes.ts`) |
 | Upload validation (e.g. require a `Project:` line) | `validateUpload` in `lib/documents.ts` |
 | Comment rules (e.g. at least 10 characters to reject) | step 3 of `decide` in `lib/review.ts` |
@@ -402,50 +402,139 @@ returned none at all, another left Marketing off the sales gallery change). `ver
 can only add more. A field the table does not know and the AI gives no department for goes to
 DESIGN.
 
-## UI design (final stage)
+## UI design: "the architect's desk" (UI v2)
 
-Calm, editorial internal tool: warm off-white page, white cards, a serif for page titles
-(Fraunces) and Inter for everything else, both loaded with `next/font` at build time. Icons come
-from `lucide-react`. No component library.
+The look of a drafting table: warm paper, hairline rules, a faint blueprint grid behind page
+headers, big serif numbers, and a dark ink sidebar. Three fonts, all loaded with `next/font` at
+build time: Fraunces (titles and big numbers), Inter (body text), JetBrains Mono (version
+numbers, dates, IDs and the document text). The org colour `--brand` is the only accent.
 
 **The org colour.** `app/(app)/layout.tsx` sets the CSS variable `--brand` from
-`branding.primaryColor` in `config/organizations.json`. The active nav item, primary buttons, the
-logo chip and highlights all use `var(--brand)`, so Alpha is blue and Beta is red without any code
-change. `.brand-scope` in `app/globals.css` recomputes the lighter tints from it.
+`branding.primaryColor` in `config/organizations.json`. The sidebar block, the active nav marker,
+primary buttons, links, highlights and focus rings all use `var(--brand)`, so Alpha is blue and
+Beta is red without any code change. `.brand-scope` in `app/globals.css` recomputes the tints.
+
+**Nothing behind the UI changed.** No API route, `lib/` logic, schema, config or test was
+touched. The only `lib/` change is new read-only display helpers in `lib/page-helpers.ts`. Every
+page still calls `requirePageUser()` and the same `can()` checks; hidden buttons are cosmetic, the
+API checks every request.
+
+### Page map
+
+| URL | File | Who sees what |
+|---|---|---|
+| `/` | `app/page.tsx` | Redirects to `/overview` |
+| `/login` | `app/login/page.tsx`, `login-form.tsx` | Ink panel with a self-drawing building elevation, then the form. Demo accounts only outside production |
+| `/overview` | `app/(app)/overview/page.tsx`, `components/pipeline.tsx` | Greeting, the change pipeline (only the stages the role may see) and "Needs your attention": designers see projects with a new version not compared yet, reviewers see pending changes, marketing and sales see their newest alerts |
+| `/projects` | `app/(app)/projects/page.tsx`, `components/facade-illustration.tsx` | One plate per project with a facade drawing generated from the project code |
+| `/projects/[id]` | `app/(app)/projects/[id]/page.tsx` | Three zones: specification sheet (approved facts, "was: limestone"), versions (upload for designers, timeline), AI comparisons (designers and reviewers) |
+| `/projects/[id]/versions/[vid]` | `.../versions/[vid]/page.tsx` | One version's text on a paper sheet |
+| `/review` | `app/(app)/review/*` | Two-pane review desk (designers and reviewers; others get a "your role cannot review" note) |
+| `/feed` | `app/(app)/feed/page.tsx` | Approved changes as headlines, grouped by day |
+| `/alerts` | `app/(app)/alerts/page.tsx`, `mark-seen.tsx` | Inbox: new alerts first, then earlier ones |
+| anything else | `app/not-found.tsx` | "This page is not on the plans" (also every cross-org URL) |
+
+### Where each UI piece lives
 
 | File | What it is |
 |---|---|
-| `app/globals.css` | Colour, font and shadow tokens (`@theme`), focus ring, reduced-motion rule |
-| `app/layout.tsx` | Loads the two fonts and wraps everything in the toast provider |
-| `app/(app)/layout.tsx` | Sidebar: wordmark, org logo text, nav (only links the role may use), user, role, logout |
-| `components/sidebar-nav.tsx` | Nav links with icons; highlights the current page |
-| `components/ui.tsx` | `PageHeader`, `Card`, `SectionTitle`, `EmptyState`, `DepartmentChip`, `RoleBadge`, `Skeleton`, `Spinner`, button styles |
-| `components/status-badge.tsx` | One badge for every status: pending amber, approved/succeeded green, rejected/failed red, running blue |
-| `components/change-badges.tsx` | Verified / Inferred / Uncertain badges with a tooltip on hover or keyboard focus |
-| `components/toast.tsx` | `useToast()` for success and error messages after every action |
-| `components/action-button.tsx` | Compare and Retry: spinner while waiting, toast with the result |
-| `components/page-skeleton.tsx` | Loading placeholder for `/review`, `/feed`, `/alerts` |
-| `app/login/page.tsx` | Split screen: brand panel with an SVG elevation drawing, login card; demo hint only outside production |
-| `app/(app)/projects/page.tsx` | One card per project: latest version, pending changes (designers and reviewers), last update |
-| `app/(app)/projects/[id]/page.tsx` | Comparison cards, versions, and the "Current approved facts" spec sheet |
-| `app/(app)/projects/[id]/version-timeline.tsx` | Vertical version timeline; "View text" opens a drawer (native `<dialog>`) |
-| `app/(app)/projects/[id]/upload-form.tsx` | Drag-and-drop zone around a normal file input |
-| `app/(app)/review/page.tsx` | Change cards: old struck through, new in bold, quotes for each version, departments, suggested action, decision form, history |
-| `app/(app)/review/filter-bar.tsx` | Status and project filters (GET form that applies on change) |
-| `app/(app)/feed/page.tsx` | Timeline of approved changes with who approved and when |
-| `app/(app)/alerts/page.tsx` | Inbox grouped by day; each alert links to the change in the feed |
+| `app/globals.css` | Colour, font and motion tokens (`@theme`), paper grain, `.blueprint` grid, `.reveal` page fade, `.draw` self-drawing lines, focus ring, reduced-motion rule |
+| `app/layout.tsx` | Loads the three fonts; wraps everything in `MotionProvider` and `ToastProvider` |
+| `components/motion-provider.tsx` | `MotionConfig reducedMotion="user"`: every `motion` animation respects the OS setting |
+| `app/(app)/layout.tsx` | Builds the nav (only links the role may use) and counts unread alerts |
+| `components/sidebar-nav.tsx` | The ink sidebar: org block, nav with the sliding brand marker, unread badge, user card; on phones a top bar and a slide-in drawer |
+| `components/ui.tsx` | `PageHeader`, `Panel`, `SectionLabel`, `Eyebrow`, `EmptyState` (blank-sheet drawing), `DepartmentChip`, `RoleChip`, `Skeleton`, `Mono`, `Spinner`, button styles |
+| `components/status-badge.tsx` | One badge for every status: pending amber, approved/succeeded green, rejected/failed red |
+| `components/toast.tsx` | `useToast()` for success and error messages |
+| `components/action-button.tsx` | The Retry button on a failed comparison |
+| `components/paper-drawer.tsx` | `PaperDrawer` (right-hand `<dialog>`) and `PaperSheet` (mono text on paper with a margin rule) |
+| `components/plan-sheet.tsx` | Floor-plan drawing on the 404 and error pages |
+| `app/(app)/projects/[id]/upload-form.tsx` | Drafting-frame dropzone: drag state, file name and size, clear error |
+| `app/(app)/projects/[id]/version-timeline.tsx` | V-numbered nodes on a dashed line; a click opens the text in the drawer |
+| `app/(app)/projects/[id]/compare-button.tsx` | Compare with staged progress ("Reading version 1 and 2", "Asking the AI", "Checking every quote"). The steps are timed for the user; the real work is one API call |
+| `app/(app)/review/page.tsx` | Server side of the desk: reads filters from the URL, loads changes and the full text of both versions, works out the trust checks |
+| `app/(app)/review/review-desk.tsx` | Client side: list, selection in `?change=`, arrow keys, the stamp, the phone sheet |
+| `app/(app)/review/change-detail.tsx` | Right pane: before/after with a word diff, both documents with the quote highlighted, trust checks, departments, suggested action, history |
+| `app/(app)/review/decision-form.tsx` | The decision bar pinned to the bottom: comment, Approve, Reject |
+| `app/(app)/review/filter-bar.tsx` | The filters (see below) |
+| `app/(app)/*/loading.tsx` | Skeletons shaped like each page, for `/overview`, `/review`, `/feed`, `/alerts` only |
 
-The redesign changed no API route, `lib/` logic, schema or permission. Pages still call the same
-service functions, and hidden buttons are still only cosmetic: the API checks every request.
+### How the review desk works
+
+1. `page.tsx` (server) reads the URL, calls `listChanges` with the filters, and for every change
+   loads the two versions it came from (`listComparisons` gives the version ids, `getVersion` the
+   text). `trustChecks()` in `lib/page-helpers.ts` checks again whether each quote is in its
+   document and each value is in its quote, the same comparison as `lib/ai/verify.ts`.
+2. `review-desk.tsx` (client) gets plain data. Clicking a change, or pressing up/down in the
+   list, selects it and writes `?change=<id>` with `history.replaceState`, so a copied link opens
+   the same change.
+3. Approve or Reject posts to `/api/changes/[id]/decision`. The server checks role, organisation
+   and the comment rule. If it refuses, its message shows under the bar. If it accepts, the stamp
+   lands, a toast confirms it, and `router.refresh()` reloads the data. With the default "pending"
+   filter the change leaves the list (it animates out) and the next one is selected.
+
+### How to add a filter to the review desk
+
+Example: filter by department. `department` is already in `changeFiltersSchema`, so it is one
+line in `app/(app)/review/filter-bar.tsx`, added to the list in `filtersFor()`:
+
+```ts
+{ name: "department", label: "Department", options: [["", "All departments"], ["DESIGN", "Design"], ["MARKETING", "Marketing"], ["SALES", "Sales"]] },
+```
+
+That is all. The form sends `?department=SALES`, and `review/page.tsx` passes every URL value to
+`changeFiltersSchema`, which ignores keys it does not know (like `change`) and treats an empty
+value or `all` as "no filter". Server-side checks are unchanged: Marketing and Sales still only
+ever get APPROVED changes, and every query is scoped to the user's organisation.
+
+A filter on a field that is not in the schema yet (for example "only unverified evidence") also
+needs two lines in `lib/changes.ts`:
+
+```ts
+// in changeFiltersSchema
+evidenceVerified: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
+// in changesWhere
+...(filters.evidenceVerified !== undefined && { evidenceVerified: filters.evidenceVerified }),
+```
+
+Add a test case for it in `tests/workflow.test.ts`.
+
+### Unread alerts
+
+There is no read/unread table in use. Opening `/alerts` stores the current time in a cookie
+`cd_alerts_seen_<userId>` (`app/(app)/alerts/mark-seen.tsx`); `alertsSeenAt()` in
+`lib/page-helpers.ts` reads it on the server, and alerts newer than that are "new". The sidebar
+badge clears at once through the browser event `cd:alerts-seen`. It is per browser, not per
+account: see README "Known limitations".
+
+### Motion
+
+All motion is 200 to 350 ms with an ease-out curve, and none of it carries information that is
+not also on the screen. `motion` (from `motion/react`) handles the sliding nav marker, the review
+list, the stamp and the pipeline count-up; CSS handles the page fade (`.reveal`), self-drawing
+lines (`.draw`) and the drawer. With "reduce motion" switched on in the OS, `MotionConfig` and the
+media query in `globals.css` turn it all off and the final state shows at once.
+
+Gotcha: the page fade uses `animation-fill-mode: backwards`, not `both`. A filled transform makes
+the page content the containing block for `position: fixed` children, which broke the phone
+review sheet.
+
+### Where to change things (UI)
 
 | To change... | Edit |
 |---|---|
-| Page background, text or border colours | tokens in `@theme`, `app/globals.css` |
+| Page background, ink, border colours, easing | tokens in `@theme`, `app/globals.css` |
 | Fonts | `app/layout.tsx` (`next/font/google`) |
 | Status colours or labels | `STYLES` in `components/status-badge.tsx` |
-| Badge tooltip text | `components/change-badges.tsx` |
 | Sidebar links | `nav` in `app/(app)/layout.tsx` |
+| Pipeline stages or "Needs your attention" per role | `app/(app)/overview/page.tsx` |
+| Trust panel wording | `BASIS` and the `Check` rows in `app/(app)/review/change-detail.tsx` |
+| Compare progress steps | `steps` in `app/(app)/projects/[id]/compare-button.tsx` |
 | Login tagline or drawing | `app/login/page.tsx` |
+| 404 text | `app/not-found.tsx` |
+
+No `loading.tsx` may sit above `/projects/[id]`: a loading boundary there streams the page and
+turns a real 404 into a 200.
 
 ## Deployment and AI provider notes
 

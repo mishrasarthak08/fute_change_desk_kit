@@ -16,6 +16,7 @@ The brief asks for disclosure of AI assistance and of third-party code.
 | Phases 6 to 8: error states, health check, README, Render deployment, Groq switch | Written by Claude Code, reviewed by the candidate |
 | QA pass (`docs/QA_REPORT.md`) and the fixes it found (department fallback, timeout wording, live commit in health check) | Checks run by Claude Code with throwaway scripts (API calls and a Playwright browser) against local and live; report and fixes reviewed by the candidate |
 | UI redesign (pages, `components/`, `app/globals.css`) | Written by Claude Code from the candidate's design brief, reviewed by the candidate |
+| UI v2 "architect's desk" (overview, review desk, all pages restyled, `lib/page-helpers.ts` display helpers) and its QA rerun | Written by Claude Code from the candidate's UI v2 brief, checked with throwaway Playwright and API scripts, reviewed by the candidate |
 
 This table grows with every phase.
 
@@ -32,7 +33,8 @@ AI answer is checked against the real document text before a reviewer sees it.
 | `next`, `react`, `react-dom` | Pages and backend route handlers | One repo for UI and API |
 | `tailwindcss` | Styling | Plain utility classes, no component library |
 | `lucide-react` | Icons | One consistent icon set, only the icons used are bundled |
-| `next/font` (part of `next`) | Fraunces and Inter fonts | Downloaded at build time and self-hosted, no runtime call to Google |
+| `next/font` (part of `next`) | Fraunces, Inter and JetBrains Mono fonts | Downloaded at build time and self-hosted, no runtime call to Google |
+| `motion` | Small UI animations (nav marker, review list, decision stamp, count-up) | Handles exit and layout animations that CSS cannot; respects "reduce motion" through `MotionConfig` |
 | `prisma`, `@prisma/client`, `@prisma/adapter-pg`, `pg` | Database schema, migrations and queries | Readable schema, committed migrations |
 | `zod` | Validating request bodies, config and AI output | One schema both checks data and gives types |
 | `jose` | Signing and checking the session cookie (JWT) | Small, standard, no auth service needed |

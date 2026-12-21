@@ -6,7 +6,7 @@ import { useState } from "react";
 import { button, Spinner } from "@/components/ui";
 
 const input =
-  "mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-ink transition-colors duration-150 placeholder:text-faint hover:border-faint focus:border-[var(--brand)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-soft)]";
+  "mt-1.5 w-full rounded-lg border border-line bg-paper px-3 py-2.5 text-ink transition-colors duration-150 placeholder:text-faint hover:border-faint focus:border-[var(--brand)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-soft)]";
 
 export function LoginForm() {
   const router = useRouter();
@@ -24,7 +24,7 @@ export function LoginForm() {
       body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
     });
     if (response.ok) {
-      router.push("/projects");
+      router.push("/overview");
       router.refresh();
     } else {
       setBusy(false);
@@ -34,7 +34,7 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-6 space-y-4">
+    <form onSubmit={onSubmit} className="mt-8 space-y-5">
       <label className="block">
         <span className="text-sm font-medium">Email</span>
         <input name="email" type="email" required autoComplete="username" placeholder="name@company.com" className={input} />
