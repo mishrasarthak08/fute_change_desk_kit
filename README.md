@@ -5,7 +5,8 @@ changes with evidence, a reviewer approves or rejects each change, and marketing
 approved changes and alerts. Two client organisations (Alpha Developments and Beta Estates) run on
 one codebase; their differences come from one config file.
 
-- Live app: _Render URL goes here after deploy_
+- Live app: https://project-change-desk-04l4.onrender.com (free plan: the first request after a
+  quiet period takes about a minute while the service wakes up)
 - Spec: [docs/SPEC.md](docs/SPEC.md)
 - How the code works and where to change things: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
 - AI usage disclosure: [docs/AI_USAGE.md](docs/AI_USAGE.md)

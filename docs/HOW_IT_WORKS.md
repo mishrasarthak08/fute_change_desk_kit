@@ -380,8 +380,10 @@ as Beta Reviewer and Alpha Marketing and prints the status codes: 404, 404, 403.
 
 - Every page has an empty state that says what to do next, `app/error.tsx` and
   `app/global-error.tsx` replace blank screens with "Something went wrong / Try again",
-  `app/not-found.tsx` covers unknown URLs and other orgs' ids, and `app/(app)/loading.tsx`
-  shows while a page loads.
+  and `app/not-found.tsx` covers unknown URLs and other orgs' ids.
+- There is deliberately no `loading.tsx`: it makes Next.js stream pages, and a streamed page has
+  already sent HTTP 200 before it finds out the project belongs to another org. Without it,
+  `/projects/<other org's id>` returns a real 404 status, not just a "Not found" page with 200.
 - API errors are always `{ error, message }` JSON from `lib/http.ts`; stack traces stay in the
   server log.
 - `/api/health` reports database and AI configuration for Render's health check.
