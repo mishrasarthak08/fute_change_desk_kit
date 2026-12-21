@@ -63,9 +63,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 return (
                   <div key={fact.id}>
                     <div className="flex items-baseline gap-2">
-                      <dt className="shrink-0 text-sm">{fact.field}</dt>
-                      <span aria-hidden className="mb-1 h-px flex-1 border-b border-dotted border-faint" />
-                      <dd className="font-mono text-sm font-medium tabular">{fact.value}</dd>
+                      <dt className="min-w-0 text-sm">{fact.field}</dt>
+                      <span aria-hidden className="mb-1 h-px min-w-4 flex-1 border-b border-dotted border-faint" />
+                      <dd className="shrink-0 font-mono text-sm font-medium whitespace-nowrap tabular">{fact.value}</dd>
                     </div>
                     <p className="mt-0.5 text-right text-xs text-muted">
                       {was && (
