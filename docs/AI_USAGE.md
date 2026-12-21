@@ -11,6 +11,7 @@ The brief asks for disclosure of AI assistance and of third-party code.
 | Phase 1: Prisma schema, org config schema, sync/seed/add-user scripts, their tests | Written by Claude Code from SPEC sections 2 to 4, reviewed by the candidate |
 | Phase 2: sessions, auth, permissions, tenant lookups, error handling, login page, header, render.yaml | Written by Claude Code from SPEC sections 5, 6, 10 and 13, reviewed by the candidate |
 | Phase 3: upload validation, versions service and routes, project and version pages | Written by Claude Code from SPEC section 7, reviewed by the candidate |
+| Phase 4: AI schema, prompt, OpenAI detector, rule parser, verifier, comparison lifecycle, tests | Written by Claude Code from SPEC section 8, reviewed by the candidate |
 
 This table grows with every phase.
 

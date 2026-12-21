@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { requirePageUser } from "@/lib/auth";
+import { ActionButton } from "@/components/action-button";
+import { listComparisons } from "@/lib/comparisons";
 import { listCurrentFacts, listVersions } from "@/lib/documents";
 import { formatDate, orNotFound } from "@/lib/page-helpers";
 import { can } from "@/lib/permissions";
@@ -11,6 +13,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const project = await orNotFound(findProjectForUser(user, id));
   const [facts, versions] = await Promise.all([listCurrentFacts(user, id), listVersions(user, id)]);
+  const canCompare = can(user, "runComparison");
+  const comparisons = canCompare ? await listComparisons(user, id) : [];
 
   return (
     <div className="space-y-8">
@@ -66,6 +70,50 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         )}
         {can(user, "uploadVersion") && <UploadForm projectId={project.id} />}
       </section>
+
+      {canCompare && (
+        <section>
+          <h2 className="text-lg font-semibold">AI comparisons</h2>
+          <div className="mt-2">
+            <ActionButton
+              url={`/api/projects/${project.id}/comparisons`}
+              label="Compare latest two versions"
+              busyLabel="Comparing..."
+            />
+          </div>
+          {comparisons.length === 0 ? (
+            <p className="mt-2 text-gray-600">No comparisons yet. Upload two versions, then compare.</p>
+          ) : (
+            <table className="mt-3 w-full border text-left text-sm">
+              <thead className="bg-gray-100">
+                <tr><th className="p-2">Versions</th><th className="p-2">Status</th><th className="p-2">Changes</th><th className="p-2">Started</th><th className="p-2">Details</th></tr>
+              </thead>
+              <tbody>
+                {comparisons.map((c) => (
+                  <tr key={c.id} className="border-t align-top">
+                    <td className="p-2">V{c.fromVersion.versionNumber} → V{c.toVersion.versionNumber}</td>
+                    <td className="p-2 font-medium">{c.status}</td>
+                    <td className="p-2">{c.status === "SUCCEEDED" ? c._count.changeItems : "-"}</td>
+                    <td className="p-2">{formatDate(c.createdAt)}</td>
+                    <td className="p-2">
+                      {c.status === "FAILED" && (
+                        <div className="space-y-1">
+                          <p className="text-red-700">{c.lastError} (attempt {c.attemptCount})</p>
+                          <ActionButton url={`/api/comparisons/${c.id}/retry`} label="Retry" busyLabel="Retrying..." />
+                        </div>
+                      )}
+                      {c.status === "SUCCEEDED" && (
+                        <Link href={`/review?projectId=${project.id}`} className="underline">Review changes</Link>
+                      )}
+                      {c.truncated && <p className="text-amber-800">Document was truncated before sending to AI.</p>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
     </div>
   );
 }

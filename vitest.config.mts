@@ -9,7 +9,11 @@ if (!testDatabaseUrl || testDatabaseUrl === process.env.DATABASE_URL) {
 
 export default defineConfig({
   resolve: {
-    alias: { "@": import.meta.dirname },
+    alias: {
+      "@": import.meta.dirname,
+      // "server-only" throws outside Next.js; in tests it is replaced by an empty module.
+      "server-only": `${import.meta.dirname}/tests/helpers/empty.ts`,
+    },
   },
   test: {
     environment: "node",

@@ -1,0 +1,8 @@
+{
+  "_comment": "Which departments a changed field affects. Keys are lower-case field labels. Unknown fields go to DESIGN and are marked UNCERTAIN.",
+  "entrance facade": ["DESIGN", "MARKETING"],
+  "facade": ["DESIGN", "MARKETING"],
+  "clubhouse area": ["DESIGN", "MARKETING", "SALES"],
+  "sales gallery opening": ["MARKETING", "SALES"],
+  "apartment mix": ["SALES", "MARKETING"]
+}
