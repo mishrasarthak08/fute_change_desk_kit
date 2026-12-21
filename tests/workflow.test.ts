@@ -89,6 +89,16 @@ describe("AI parsing and verification", () => {
     const verified = verifyChanges(ruleDiff(V1, V2), V1, V2);
     expect(verified.every((c) => c.evidenceVerified && c.ruleCheck === "CONFIRMED")).toBe(true);
   });
+
+  it("fills departments from the config table when the AI names none", () => {
+    const noDepartments = ruleDiff(V1, V2).map((c) => ({ ...c, affectedDepartments: [] }));
+    const verified = verifyChanges(noDepartments, V1, V2);
+    expect(verified.map((c) => c.affectedDepartments)).toEqual([
+      ["DESIGN", "MARKETING"],
+      ["DESIGN", "MARKETING", "SALES"],
+      ["MARKETING", "SALES"],
+    ]);
+  });
 });
 
 describe("uploads", () => {

@@ -44,7 +44,7 @@ export function changedLabels(oldText: string, newText: string): Set<string> {
   return changed;
 }
 
-function departmentsFor(label: string): Department[] | null {
+export function departmentsFor(label: string): Department[] | null {
   const table = fieldDepartments as Record<string, unknown>;
   const found = table[normalise(label)];
   return Array.isArray(found) ? (found as Department[]) : null;

@@ -3,7 +3,9 @@
 //     If not: evidenceVerified = false and impactBasis is forced to UNCERTAIN.
 //  2. Changes where old and new values are the same are dropped.
 //  3. The rule-based parser checks independently whether that field changed (ruleCheck).
-import { changedLabels, normalise, NOT_STATED } from "@/lib/ai/rule-parser";
+//  4. If the AI names no department, the config table (config/field-departments.json) is used,
+//     so an approved change always reaches someone's alerts.
+import { changedLabels, departmentsFor, normalise, NOT_STATED } from "@/lib/ai/rule-parser";
 import type { AiChange } from "@/lib/ai/schema";
 
 export type VerifiedChange = AiChange & {
@@ -25,8 +27,11 @@ export function verifyChanges(changes: AiChange[], oldText: string, newText: str
     .map((c) => {
       const evidenceVerified =
         quoteFound(c.evidenceOld, oldText, c.oldValue) && quoteFound(c.evidenceNew, newText, c.newValue);
+      const noDepartments = c.affectedDepartments.length === 0;
       return {
         ...c,
+        affectedDepartments: noDepartments ? (departmentsFor(c.field) ?? ["DESIGN"]) : c.affectedDepartments,
+        rationale: noDepartments ? "The AI named no department; taken from config/field-departments.json." : c.rationale,
         evidenceVerified,
         impactBasis: evidenceVerified ? c.impactBasis : "UNCERTAIN",
         ruleCheck: ruleChanged.has(normalise(c.field)) ? "CONFIRMED" : "NOT_CONFIRMED",
