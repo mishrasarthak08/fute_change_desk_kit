@@ -13,6 +13,9 @@ The brief asks for disclosure of AI assistance and of third-party code.
 | Phase 3: upload validation, versions service and routes, project and version pages | Written by Claude Code from SPEC section 7, reviewed by the candidate |
 | Phase 4: AI schema, prompt, OpenAI detector, rule parser, verifier, comparison lifecycle, tests | Written by Claude Code from SPEC section 8, reviewed by the candidate |
 | Phase 5: approval transaction, change queries, review/feed/alerts pages, denial demo script, tests | Written by Claude Code from SPEC sections 9, 10 and 12, reviewed by the candidate |
+| Phases 6 to 8: error states, health check, README, Render deployment, Groq switch | Written by Claude Code, reviewed by the candidate |
+| QA pass (`docs/QA_REPORT.md`) and the fixes it found (department fallback, timeout wording, live commit in health check) | Checks run by Claude Code with throwaway scripts (API calls and a Playwright browser) against local and live; report and fixes reviewed by the candidate |
+| UI redesign (pages, `components/`, `app/globals.css`) | Written by Claude Code from the candidate's design brief, reviewed by the candidate |
 
 This table grows with every phase.
 
@@ -28,6 +31,8 @@ AI answer is checked against the real document text before a reviewer sees it.
 |---|---|---|
 | `next`, `react`, `react-dom` | Pages and backend route handlers | One repo for UI and API |
 | `tailwindcss` | Styling | Plain utility classes, no component library |
+| `lucide-react` | Icons | One consistent icon set, only the icons used are bundled |
+| `next/font` (part of `next`) | Fraunces and Inter fonts | Downloaded at build time and self-hosted, no runtime call to Google |
 | `prisma`, `@prisma/client`, `@prisma/adapter-pg`, `pg` | Database schema, migrations and queries | Readable schema, committed migrations |
 | `zod` | Validating request bodies, config and AI output | One schema both checks data and gives types |
 | `jose` | Signing and checking the session cookie (JWT) | Small, standard, no auth service needed |

@@ -193,7 +193,7 @@ Cut for time, in order to deliver every required workflow end to end:
 - **Audit log:** the `AuditLog` table exists but only the seed writes to it. Decisions are still
   fully recorded in `ReviewDecision`, and AI runs in structured logs.
 - **Read/unread alerts:** the `AlertRead` table exists but there is no "mark as read"; the
-  header shows the total alert count for the user's department.
+  sidebar shows the total alert count for the user's department.
 - **Login rate limiting:** not implemented.
 - **CSRF:** relies on the `SameSite=Lax` session cookie; there is no extra Origin header check.
 - **Daily comparison cap:** `maxComparisonsPerDay` is in the config but not enforced.

@@ -6,7 +6,7 @@ Plain-language notes for explaining and changing this code live. Updated after e
 
 | To change... | Edit |
 |---|---|
-| Add a filter to `/review` (e.g. department) | `changeFiltersSchema` and `changesWhere` in `lib/changes.ts`, plus a `<select>` in `app/(app)/review/page.tsx` |
+| Add a filter to `/review` (e.g. department) | `changeFiltersSchema` and `changesWhere` in `lib/changes.ts`, plus a `<select>` in `app/(app)/review/filter-bar.tsx` |
 | Sort order of the review list | `orderBy` in `listChanges` (`lib/changes.ts`) |
 | Upload validation (e.g. require a `Project:` line) | `validateUpload` in `lib/documents.ts` |
 | Comment rules (e.g. at least 10 characters to reject) | step 3 of `decide` in `lib/review.ts` |
@@ -369,7 +369,7 @@ as Beta Reviewer and Alpha Marketing and prints the status codes: 404, 404, 403.
 
 | To change... | Edit |
 |---|---|
-| Add a filter to `/review` (e.g. department) | `changeFiltersSchema` + one line in `changesWhere` (`lib/changes.ts`), then a `<select>` in `app/(app)/review/page.tsx` |
+| Add a filter to `/review` (e.g. department) | `changeFiltersSchema` + one line in `changesWhere` (`lib/changes.ts`), then a `<select>` in `app/(app)/review/filter-bar.tsx` |
 | Sort order of pending changes | `orderBy` in `listChanges` (`lib/changes.ts`) |
 | Comment rules (e.g. minimum length) | step 3 in `decide` (`lib/review.ts`) and `decisionSchema` |
 | Alert message text | `message` in `decide` (`lib/review.ts`) |
@@ -381,15 +381,71 @@ as Beta Reviewer and Alpha Marketing and prints the status codes: 404, 404, 403.
 - Every page has an empty state that says what to do next, `app/error.tsx` and
   `app/global-error.tsx` replace blank screens with "Something went wrong / Try again",
   and `app/not-found.tsx` covers unknown URLs and other orgs' ids.
-- There is deliberately no `loading.tsx`: it makes Next.js stream pages, and a streamed page has
-  already sent HTTP 200 before it finds out the project belongs to another org. Without it,
-  `/projects/<other org's id>` returns a real 404 status, not just a "Not found" page with 200.
+- There is deliberately no `loading.tsx` above `/projects`: it makes Next.js stream pages, and a
+  streamed page has already sent HTTP 200 before it finds out the project belongs to another org.
+  Without it, `/projects/<other org's id>` returns a real 404 status, not just a "Not found" page
+  with 200. `/review`, `/feed` and `/alerts` do have one (they never return 404).
 - API errors are always `{ error, message }` JSON from `lib/http.ts`; stack traces stay in the
   server log.
-- `/api/health` reports database and AI configuration for Render's health check.
+- `/api/health` reports database and AI configuration for Render's health check, plus `commit`
+  (from Render's `RENDER_GIT_COMMIT`) to confirm which commit is live.
 - Comparisons write one JSON log line each (see Phase 4).
 - Cut for time (listed in README "Known limitations"): audit log writes, read/unread alerts,
   login rate limiting, Origin header check, daily comparison cap, duplicate-upload check, PDF.
+
+## Departments: AI plus the org's table
+
+The AI picks the affected departments, but its answer varies between runs (one live run
+returned none at all, another left Marketing off the sales gallery change). `verifyChanges` in
+`lib/ai/verify.ts` therefore adds the departments listed for that field in
+`config/field-departments.json`. A known field always alerts the teams the org listed; the AI
+can only add more. A field the table does not know and the AI gives no department for goes to
+DESIGN.
+
+## UI design (final stage)
+
+Calm, editorial internal tool: warm off-white page, white cards, a serif for page titles
+(Fraunces) and Inter for everything else, both loaded with `next/font` at build time. Icons come
+from `lucide-react`. No component library.
+
+**The org colour.** `app/(app)/layout.tsx` sets the CSS variable `--brand` from
+`branding.primaryColor` in `config/organizations.json`. The active nav item, primary buttons, the
+logo chip and highlights all use `var(--brand)`, so Alpha is blue and Beta is red without any code
+change. `.brand-scope` in `app/globals.css` recomputes the lighter tints from it.
+
+| File | What it is |
+|---|---|
+| `app/globals.css` | Colour, font and shadow tokens (`@theme`), focus ring, reduced-motion rule |
+| `app/layout.tsx` | Loads the two fonts and wraps everything in the toast provider |
+| `app/(app)/layout.tsx` | Sidebar: wordmark, org logo text, nav (only links the role may use), user, role, logout |
+| `components/sidebar-nav.tsx` | Nav links with icons; highlights the current page |
+| `components/ui.tsx` | `PageHeader`, `Card`, `SectionTitle`, `EmptyState`, `DepartmentChip`, `RoleBadge`, `Skeleton`, `Spinner`, button styles |
+| `components/status-badge.tsx` | One badge for every status: pending amber, approved/succeeded green, rejected/failed red, running blue |
+| `components/change-badges.tsx` | Verified / Inferred / Uncertain badges with a tooltip on hover or keyboard focus |
+| `components/toast.tsx` | `useToast()` for success and error messages after every action |
+| `components/action-button.tsx` | Compare and Retry: spinner while waiting, toast with the result |
+| `components/page-skeleton.tsx` | Loading placeholder for `/review`, `/feed`, `/alerts` |
+| `app/login/page.tsx` | Split screen: brand panel with an SVG elevation drawing, login card; demo hint only outside production |
+| `app/(app)/projects/page.tsx` | One card per project: latest version, pending changes (designers and reviewers), last update |
+| `app/(app)/projects/[id]/page.tsx` | Comparison cards, versions, and the "Current approved facts" spec sheet |
+| `app/(app)/projects/[id]/version-timeline.tsx` | Vertical version timeline; "View text" opens a drawer (native `<dialog>`) |
+| `app/(app)/projects/[id]/upload-form.tsx` | Drag-and-drop zone around a normal file input |
+| `app/(app)/review/page.tsx` | Change cards: old struck through, new in bold, quotes for each version, departments, suggested action, decision form, history |
+| `app/(app)/review/filter-bar.tsx` | Status and project filters (GET form that applies on change) |
+| `app/(app)/feed/page.tsx` | Timeline of approved changes with who approved and when |
+| `app/(app)/alerts/page.tsx` | Inbox grouped by day; each alert links to the change in the feed |
+
+The redesign changed no API route, `lib/` logic, schema or permission. Pages still call the same
+service functions, and hidden buttons are still only cosmetic: the API checks every request.
+
+| To change... | Edit |
+|---|---|
+| Page background, text or border colours | tokens in `@theme`, `app/globals.css` |
+| Fonts | `app/layout.tsx` (`next/font/google`) |
+| Status colours or labels | `STYLES` in `components/status-badge.tsx` |
+| Badge tooltip text | `components/change-badges.tsx` |
+| Sidebar links | `nav` in `app/(app)/layout.tsx` |
+| Login tagline or drawing | `app/login/page.tsx` |
 
 ## Deployment and AI provider notes
 

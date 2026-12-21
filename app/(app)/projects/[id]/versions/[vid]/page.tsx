@@ -1,7 +1,9 @@
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { requirePageUser } from "@/lib/auth";
 import { getVersion } from "@/lib/documents";
 import { formatDate, orNotFound } from "@/lib/page-helpers";
+import { Card, PageHeader } from "@/components/ui";
 
 export default async function VersionPage({ params }: { params: Promise<{ id: string; vid: string }> }) {
   const user = await requirePageUser();
@@ -9,15 +11,17 @@ export default async function VersionPage({ params }: { params: Promise<{ id: st
   const version = await orNotFound(getVersion(user, id, vid));
 
   return (
-    <section>
-      <Link href={`/projects/${id}`} className="text-sm underline">Back to project</Link>
-      <h1 className="mt-2 text-xl font-semibold">
-        Version {version.versionNumber}: {version.fileName}
-      </h1>
-      <p className="text-sm text-gray-600">
-        Uploaded by {version.uploadedBy.name}, {formatDate(version.createdAt)}
-      </p>
-      <pre className="mt-4 whitespace-pre-wrap border bg-gray-50 p-4 text-sm">{version.extractedText}</pre>
-    </section>
+    <>
+      <Link href={`/projects/${id}`} className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink">
+        <ArrowLeft aria-hidden className="size-4" /> Back to project
+      </Link>
+      <PageHeader
+        title={`Version ${version.versionNumber}`}
+        description={`${version.fileName} · uploaded by ${version.uploadedBy.name}, ${formatDate(version.createdAt)}`}
+      />
+      <Card className="p-8">
+        <pre className="max-w-[70ch] font-sans text-[15px] leading-relaxed whitespace-pre-wrap">{version.extractedText}</pre>
+      </Card>
+    </>
   );
 }
