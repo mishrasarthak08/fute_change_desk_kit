@@ -1,14 +1,12 @@
 // Organisation settings: the zod schema for config/organizations.json.
 //
 // The JSON file is the single onboarding file for client organisations. `npm run org:sync`
-// validates it with orgFileSchema and copies each organisation's settings into
+// (lib/org-sync.ts) validates it with orgFileSchema and copies each organisation's settings into
 // Organization.config in the database. At runtime the app reads settings from the database
 // row (getOrgSettings), so a config change takes effect after running org:sync.
 //
 // To add a new setting: add it to orgSettingsSchema below, add it to every entry in
 // config/organizations.json, run `npm run org:sync`, then read it via getOrgSettings(org).
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { z } from "zod";
 
 export const ROLES = ["DESIGNER", "REVIEWER", "MARKETING", "SALES"] as const;
@@ -52,18 +50,6 @@ export const orgFileSchema = z
 
 export type OrgSettings = z.infer<typeof orgSettingsSchema>;
 export type OrgEntry = z.infer<typeof orgEntrySchema>;
-
-const CONFIG_PATH = path.join(process.cwd(), "config", "organizations.json");
-
-/** Reads and validates the config file. Throws a readable error if anything is wrong. */
-export function loadOrgFile(filePath = CONFIG_PATH): OrgEntry[] {
-  const raw: unknown = JSON.parse(readFileSync(filePath, "utf8"));
-  const result = orgFileSchema.safeParse(raw);
-  if (!result.success) {
-    throw new Error(`Invalid ${filePath}:\n${z.prettifyError(result.error)}`);
-  }
-  return result.data;
-}
 
 /** Splits a config entry into the part stored in Organization.config. */
 export function settingsFromEntry(entry: OrgEntry): OrgSettings {

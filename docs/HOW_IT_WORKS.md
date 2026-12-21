@@ -93,7 +93,8 @@ The JSON file is the only place a client organisation is defined: name, branding
 logo text, who may approve, whether comments are required, upload and comparison limits, and
 its projects.
 
-- `lib/org-config.ts` has the zod schema. It uses `strictObject`, so a misspelt key such as
+- `lib/org-config.ts` has the zod schema; `loadOrgFile` in `lib/org-sync.ts` reads the file (only
+  scripts read it, so the web build never bundles the project's files). It uses `strictObject`, so a misspelt key such as
   `requireCommentOnAprove` is an error, not a silent `undefined`.
 - `npm run org:sync` (`scripts/org-sync.ts` -> `lib/org-sync.ts`) validates the file and copies
   each organisation into the `Organization` table. The settings go in `Organization.config`.
@@ -352,3 +353,16 @@ as Beta Reviewer and Alpha Marketing and prints the status codes: 404, 404, 403.
 | Alert message text | `message` in `decide` (`lib/review.ts`) |
 | Which departments a role sees | `departmentsForRole` in `lib/permissions.ts` |
 | Badge wording | `components/change-badges.tsx` |
+
+## Phase 6: hardening
+
+- Every page has an empty state that says what to do next, `app/error.tsx` and
+  `app/global-error.tsx` replace blank screens with "Something went wrong / Try again",
+  `app/not-found.tsx` covers unknown URLs and other orgs' ids, and `app/(app)/loading.tsx`
+  shows while a page loads.
+- API errors are always `{ error, message }` JSON from `lib/http.ts`; stack traces stay in the
+  server log.
+- `/api/health` reports database and AI configuration for Render's health check.
+- Comparisons write one JSON log line each (see Phase 4).
+- Cut for time (listed in README "Known limitations"): audit log writes, read/unread alerts,
+  login rate limiting, Origin header check, daily comparison cap, duplicate-upload check, PDF.
