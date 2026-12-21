@@ -24,7 +24,7 @@ export function LoginForm() {
       body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
     });
     if (response.ok) {
-      router.push("/projects");
+      router.push("/overview");
       router.refresh();
     } else {
       setBusy(false);

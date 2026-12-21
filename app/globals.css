@@ -52,6 +52,11 @@
     transform: translateX(-100%);
   }
 }
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
 @keyframes draw-line {
   to {
     stroke-dashoffset: 0;

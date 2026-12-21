@@ -46,7 +46,7 @@ function ElevationDrawing() {
 }
 
 export default async function LoginPage() {
-  if (await currentUser()) redirect("/projects");
+  if (await currentUser()) redirect("/overview");
   const showDemoHint = process.env.NODE_ENV !== "production";
 
   return (
