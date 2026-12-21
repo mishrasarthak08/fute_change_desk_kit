@@ -9,12 +9,13 @@ Two client organisations (Alpha and Beta) run on one codebase.
 
 ## Local setup
 
-Needs Node.js 20+ and Docker.
+Needs Node.js 20+ and a PostgreSQL database (for example a Render Postgres).
 
 ```bash
-cp .env.example .env        # then fill in the values (see comments in the file)
-docker compose up -d        # Postgres 16 with change_desk and change_desk_test databases
+cp .env.example .env        # fill in DATABASE_URL, DATABASE_URL_TEST (same URL + ?schema=test), secrets
 npm install                 # also runs prisma generate
+npx prisma migrate deploy   # create the tables
+npm run seed                # demo orgs, users and Beta V1
 npm run dev                 # http://localhost:3000
 ```
 

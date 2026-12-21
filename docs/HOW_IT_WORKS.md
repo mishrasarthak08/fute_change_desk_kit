@@ -14,8 +14,6 @@ which run on Node.js). PostgreSQL stores the data, and Prisma is the layer that 
 | File | What it does | Why it exists |
 |---|---|---|
 | `package.json` | Lists libraries and the `npm run` commands | One place to see every command |
-| `docker-compose.yml` | Starts Postgres 16 on port 5432 | Same database for everyone, no local install |
-| `docker/create-test-db.sql` | Creates the `change_desk_test` database on first start | Tests wipe their database, so they get their own |
 | `.env.example` | Names of every setting, with dummy values | Shows what to configure without leaking secrets |
 | `.gitignore` | Keeps `.env`, `node_modules`, build output and generated code out of git | Secrets must never reach the repo |
 | `prisma.config.ts` | Tells Prisma where the schema, migrations and database URL are | Prisma 7 moved this out of `package.json` |
@@ -60,8 +58,7 @@ database client to `lib/generated/prisma`. That folder is generated, so it is no
 
 | To change... | Edit |
 |---|---|
-| Local database port (if 5432 is taken) | `DB_PORT` in `.env`, plus the port inside `DATABASE_URL` and `DATABASE_URL_TEST` |
-| Database name or user for local dev | `docker-compose.yml` and the URLs in `.env` |
+| Which database the app uses | `DATABASE_URL` in `.env` (tests: `DATABASE_URL_TEST`) |
 | Which files count as tests | `include` in `vitest.config.mts` |
 | An `npm run` command | `scripts` in `package.json` |
 
@@ -131,15 +128,12 @@ otherwise open a new connection pool every time.
 
 ### Tests and the test database
 
-- `vitest.config.mts` loads `.env`, then points `DATABASE_URL` at `DATABASE_URL_TEST`. It refuses
-  to run if the two are the same, so tests can never wipe your dev data.
+- `vitest.config.mts` loads `.env`, then points `DATABASE_URL` at `DATABASE_URL_TEST` (the same
+  server with `?schema=test`). It refuses to run if the two are the same, so tests never wipe real data.
 - `tests/helpers/global-setup.ts` runs `prisma migrate deploy` on the test database once.
-- `tests/helpers/db.ts` `resetTestDatabase()` empties every table (and refuses unless the URL
-  contains `_test`). Each DB test file calls it in `beforeAll`.
-- `tests/org-config.test.ts`: the real config is valid, Alpha and Beta differ, typos and bad
-  roles/colours/duplicate slugs are rejected.
-- `tests/seed.test.ts`: seed twice -> 2 orgs, 2 projects, 6 users, 1 version; passwords hashed;
-  settings readable from the database.
+- `tests/helpers/db.ts` `resetTestDatabase()` empties every table in the test schema (and refuses
+  unless the schema is `test`). Each test file calls it in `beforeAll`.
+- There are exactly two test files: `tests/access-control.test.ts` and `tests/workflow.test.ts`.
 
 ### Where to change things (Phase 1)
 
@@ -151,3 +145,61 @@ otherwise open a new connection pool every time.
 | Demo users | `DEMO_USERS` in `lib/seed.ts` |
 | Password length rule | `MIN_PASSWORD_LENGTH` in `lib/users.ts` |
 | A table or column | `prisma/schema.prisma`, then `npx prisma migrate dev --name <what>` |
+
+## Phase 2: login, sessions, permissions
+
+### How a request is checked
+
+1. **Login** (`app/api/auth/login/route.ts`): finds the user by email, checks the password with
+   bcrypt, then sets a cookie `cd_session` holding a signed token (JWT) with only the user id.
+   Wrong email and wrong password give the same message, so emails cannot be probed.
+2. **Every later request** calls `requireUser()` (`lib/auth.ts`). It verifies the token's
+   signature (`lib/session.ts`), then loads the user and their organisation from the database.
+   Because it reloads from the database each time, a deleted user is locked out at once.
+   No cookie or a bad token -> 401.
+3. **Role check**: `assertCan(user, "action")` (`lib/permissions.ts`) -> 403 if the role is not
+   allowed. `approveChange` also checks the org config's `approval.approverRoles`.
+4. **Organisation check**: lookups go through `lib/tenant.ts`, which always adds
+   `orgId: user.orgId` from the session. Another org's project is "not found" -> 404, so a Beta
+   user cannot even tell that an Alpha project id exists.
+
+The cookie is `httpOnly` (page JavaScript cannot read it), `SameSite=Lax` (not sent on
+cross-site form posts, the CSRF defence), `secure` in production, and expires after 8 hours.
+
+### Error handling (`lib/http.ts`)
+
+Services throw `HttpError(status, code, message)`; helpers `unauthorized()`, `forbidden()`,
+`notFound()`, `badRequest()`, `conflict()` cover the common ones. Each route wraps its body in
+`handle(...)`, which returns `{ error, message }` JSON with the right status. A zod validation
+error becomes a 400. Anything unexpected becomes a 500 with a generic message; the details are
+only logged on the server.
+
+### Pages
+
+- `app/login/page.tsx` + `login-form.tsx`: the form posts to `/api/auth/login`. The demo account
+  hint only shows when `NODE_ENV` is not production.
+- `app/(app)/layout.tsx`: wraps every logged-in page. `(app)` is a route group, so it is not in
+  the URL. It shows the org logo text and name in the org colour (a CSS variable `--org-color`
+  set from `config/organizations.json`), the user's name and role, and Log out.
+- Pages call `requirePageUser()`, which redirects to `/login` instead of throwing. Layout and
+  page render at the same time in Next.js, so each page checks the user itself; the layout's
+  check alone is not enough.
+- `/` redirects to `/projects`.
+
+### Health and deployment
+
+- `app/api/health/route.ts`: `{ ok, db, ai, provider }`. Render calls it to know the app is up.
+  It reports whether an OpenAI key is set, never the key.
+- `render.yaml`: one web service plus one Postgres. Build: `npm ci && npx prisma generate &&
+  npm run build`. Start: `npx prisma migrate deploy && npm start`, so new migrations apply on
+  each deploy. `SESSION_SECRET` is generated by Render; the OpenAI key is typed into the dashboard.
+
+### Where to change things (Phase 2)
+
+| To change... | Edit |
+|---|---|
+| What a role may do | `PERMISSIONS` in `lib/permissions.ts` |
+| Who may approve, per org | `approval.approverRoles` in `config/organizations.json`, then `npm run org:sync` |
+| Session length | `SESSION_MAX_AGE_SECONDS` in `lib/session.ts` |
+| Header content | `app/(app)/layout.tsx` |
+| Error message format | `errorResponse` in `lib/http.ts` |

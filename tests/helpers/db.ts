@@ -1,15 +1,17 @@
-// Empties every table in the TEST database so each test file starts clean.
-import { prisma } from "@/lib/db";
+// Empties every table in the TEST database/schema so each test file starts clean.
+import { prisma, parseDatabaseUrl } from "@/lib/db";
 
 export async function resetTestDatabase() {
   const url = process.env.DATABASE_URL ?? "";
-  if (!url.includes("_test")) {
-    throw new Error(`Refusing to wipe a database that does not look like a test database: ${url}`);
+  const { schema = "public" } = parseDatabaseUrl(url);
+  // Safety: only wipe a schema called "test" or a database whose name ends in _test.
+  if (schema !== "test" && !new URL(url).pathname.endsWith("_test")) {
+    throw new Error("Refusing to wipe a database that is not a test database.");
   }
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables
-    WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+    WHERE schemaname = ${schema} AND tablename <> '_prisma_migrations'`;
   if (tables.length === 0) return;
-  const list = tables.map((t) => `"public"."${t.tablename}"`).join(", ");
+  const list = tables.map((t) => `"${schema}"."${t.tablename}"`).join(", ");
   await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${list} CASCADE`);
 }
