@@ -17,8 +17,11 @@ export function parseDatabaseUrl(raw: string) {
 
 function createClient() {
   const raw = process.env.DATABASE_URL;
+  // No throw here: `next build` loads every route without a database. Without DATABASE_URL
+  // the first query fails instead, and /api/health reports db: "down".
   if (!raw) {
-    throw new Error("DATABASE_URL is not set");
+    console.warn("DATABASE_URL is not set; database queries will fail.");
+    return new PrismaClient({ adapter: new PrismaPg({}) });
   }
   const { connectionString, schema } = parseDatabaseUrl(raw);
   return new PrismaClient({ adapter: new PrismaPg({ connectionString }, { schema }) });
