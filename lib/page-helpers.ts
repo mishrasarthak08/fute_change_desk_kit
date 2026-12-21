@@ -1,6 +1,7 @@
 // Helpers for server-rendered pages.
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { normalise, NOT_STATED } from "@/lib/ai/rule-parser";
 import { HttpError } from "@/lib/http";
 
 /** Runs a service call; a 404 HttpError shows the not-found page instead of crashing. */
@@ -64,4 +65,24 @@ export async function alertsSeenAt(userId: string): Promise<Date> {
   const value = (await cookies()).get(alertsSeenCookie(userId))?.value;
   const date = value ? new Date(value) : new Date(0);
   return Number.isNaN(date.getTime()) ? new Date(0) : date;
+}
+
+/**
+ * The trust panel's checks for one change, recomputed for display from the stored quotes and
+ * the two document texts. Same comparison as lib/ai/verify.ts (normalised, case-insensitive);
+ * it changes nothing in the database.
+ */
+export function trustChecks(
+  change: { oldValue: string; newValue: string; evidenceOld: string; evidenceNew: string },
+  oldText: string,
+  newText: string,
+) {
+  const found = (quote: string, text: string, value: string) =>
+    value === NOT_STATED || (normalise(quote).length > 0 && normalise(text).includes(normalise(quote)));
+  const valueIn = (quote: string, value: string) => value === NOT_STATED || normalise(quote).includes(normalise(value));
+  return {
+    quoteInOld: found(change.evidenceOld, oldText, change.oldValue),
+    quoteInNew: found(change.evidenceNew, newText, change.newValue),
+    valueInQuote: valueIn(change.evidenceOld, change.oldValue) && valueIn(change.evidenceNew, change.newValue),
+  };
 }
