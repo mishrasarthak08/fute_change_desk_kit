@@ -20,7 +20,7 @@ function ElevationDrawing() {
   const lines: { d: string; delay: number; opacity: number }[] = [
     { d: "M40 600h560", delay: 0, opacity: 0.55 }, // site line
     { d: "M250 600V150h238v450", delay: 0.25, opacity: 0.6 }, // tower
-    { d: "M236 150h266M282 126h174v24M300 126V100h138v26", delay: 0.6, opacity: 0.5 }, // crown
+    { d: "M236 150h266M282 150V126h174v24M300 126V100h138v26", delay: 0.6, opacity: 0.5 }, // crown
     { d: "M150 600V460h100M488 460h80v140", delay: 0.75, opacity: 0.5 }, // podium
     ...Array.from({ length: 13 }, (_, i) => ({ d: `M250 ${182 + i * 32}h238`, delay: 0.9 + i * 0.06, opacity: 0.28 })), // floors
     ...Array.from({ length: 6 }, (_, i) => ({ d: `M${284 + i * 34} 150v450`, delay: 1.5 + i * 0.07, opacity: 0.16 })), // mullions
